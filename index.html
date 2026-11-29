@@ -21,6 +21,12 @@ html,body{
   touch-action:pan-x pan-y;
 }
 button,a,input,select,label{touch-action:pan-x pan-y}
+html,body{overscroll-behavior:none}
+/* ฟอร์มเพิ่ม/แก้ไข: เลื่อนได้เฉพาะแนวตั้ง ไม่ให้ลากซ้าย-ขวา */
+.sheet-lock{overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y}
+.sheet-lock *{touch-action:pan-y!important;max-width:100%}
+.sheet-lock input,.sheet-lock select,.sheet-lock textarea{min-width:0}
+.sheet-lock button,.sheet-lock a,.sheet-lock label{touch-action:manipulation!important}
 /* iOS จะซูมเองเมื่อโฟกัสช่องที่ตัวอักษร <16px จึงบังคับ 16px บนมือถือ */
 @media (max-width:640px){
   input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]),select,textarea{font-size:16px!important}
@@ -80,7 +86,8 @@ button:active{transform:scale(.94)}
 <template x-if="ready">
 <div class="pb-32">
   <!-- HEADER -->
-  <header class="sticky top-0 z-20 backdrop-blur border-b px-4 py-2.5 flex items-center justify-between" :class="ui.header" :style="'background-color:'+ui.headerBg+';padding-top:calc(.625rem + env(safe-area-inset-top))'">
+  <div id="hdrSpacer" aria-hidden="true" style="height:calc(3.5rem + env(safe-area-inset-top))"></div>
+  <header x-init="const sp=document.getElementById('hdrSpacer'); const f=()=>{sp.style.height=$el.offsetHeight+'px'}; f(); new ResizeObserver(f).observe($el)" class="fixed top-0 inset-x-0 z-20 backdrop-blur border-b px-4 py-2.5 flex items-center justify-between" :class="ui.header" :style="'background-color:'+ui.headerBg+';padding-top:calc(.625rem + env(safe-area-inset-top))'">
     <img src="icon-180.png" alt="Stocky" class="w-8 h-8 rounded-xl object-cover">
     <div class="absolute inset-x-0 bottom-0 flex items-center justify-center px-24 pointer-events-none" style="top:env(safe-area-inset-top)">
       <h1 class="font-extrabold text-base tracking-tight truncate" :class="ui.accentText" x-text="houseName||'Stocky'"></h1>
@@ -574,7 +581,7 @@ button:active{transform:scale(.94)}
 
   <!-- Modal เพิ่ม/แก้ไขสินค้า -->
   <div x-show="!!f" class="fixed inset-0 z-40 bg-black/60 flex items-end justify-center" @click.self="closeForm()">
-    <template x-if="!!f"><div class="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-t-3xl border-t p-4 space-y-3 pb-safe" :class="ui.modal">
+    <template x-if="!!f"><div class="sheet-lock w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-t-3xl border-t p-4 space-y-3 pb-safe" :class="ui.modal">
       <div class="space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="font-extrabold text-lg" x-text="f && f.id ? '✏️ แก้ไขรายการ' : '✨ เพิ่มของใช้ใหม่'"></h3>
