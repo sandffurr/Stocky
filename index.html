@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Stocky</title>
-<meta name="stocky-build" content="v28">
+<meta name="stocky-build" content="v29">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#fdf2f8">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -28,6 +28,15 @@ html,body{overscroll-behavior:none}
 .sheet-lock *{touch-action:pan-y!important;max-width:100%}
 .sheet-lock input,.sheet-lock select,.sheet-lock textarea{min-width:0}
 .sheet-lock button,.sheet-lock a,.sheet-lock label{touch-action:manipulation!important}
+.item-form-layer{inset-inline:0;top:var(--form-top,0px);height:var(--form-height,100%);}
+.item-sheet{display:flex;flex-direction:column;max-height:min(92vh,calc(100% - 8px));overflow:hidden;}
+.item-sheet-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:1rem;-webkit-overflow-scrolling:touch;}
+.item-sheet-actions{flex:none;padding:.65rem 1rem max(.65rem,env(safe-area-inset-bottom));}
+.qty-step{width:44px;height:44px;}
+.qty-step:disabled,.qty-action:disabled{opacity:.45;cursor:default;transform:none;}
+.qty-reading{min-width:32px;text-align:center;line-height:1.1;padding-inline:2px;}
+.qty-state{display:block;font-size:10px;line-height:1.1;margin-top:3px;}
+@media (prefers-reduced-motion:reduce){.qty-step,.qty-action{transition:none}}
 /* iOS จะซูมเองเมื่อโฟกัสช่องที่ตัวอักษร <16px จึงบังคับ 16px บนมือถือ */
 @media (max-width:640px){
   input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]),select,textarea{font-size:16px!important}
@@ -267,9 +276,12 @@ button:active{transform:scale(.94)}
 
               <div class="flex items-center gap-2 pl-1.5">
                 <div class="flex items-center gap-1 rounded-full p-0.5 border shrink-0" :class="ui.softBtn">
-                  <button type="button" @click="dec(i)" aria-label="ลดจำนวน" class="w-8 h-8 rounded-full text-base font-extrabold flex items-center justify-center border" :class="ui.card">−</button>
-                  <span class="min-w-8 text-center text-base font-extrabold" x-text="Number(i.qty)||0"></span>
-                  <button type="button" @click="inc(i)" aria-label="เพิ่มจำนวน" class="w-8 h-8 rounded-full text-base font-extrabold flex items-center justify-center border" :class="ui.card">＋</button>
+                  <button type="button" @click="dec(i)" :disabled="!!stockBusy[i.id] || !Number(i.qty)" aria-label="ลดจำนวน 1 ชิ้น" class="qty-step rounded-full text-base font-extrabold flex items-center justify-center border" :class="ui.card">−</button>
+                  <div class="qty-reading" role="status">
+                    <span class="text-base font-extrabold" x-text="Number(i.qty)||0"></span>
+                    <span class="qty-state opacity-70" x-text="stockBusy[i.id]?'รอยืนยัน':'ชิ้น'"></span>
+                  </div>
+                  <button type="button" @click="inc(i)" :disabled="!!stockBusy[i.id]" aria-label="เพิ่มจำนวน 1 ชิ้น" class="qty-step rounded-full text-base font-extrabold flex items-center justify-center border" :class="ui.card">＋</button>
                 </div>
 
                 <button type="button" @click="save(i.id,{onList:!onList(i),snoozed:onList(i)})" class="flex-1 h-9 px-3 rounded-full text-[11px] font-bold border truncate" :class="onList(i)?'bg-amber-400/20 border-amber-400 text-amber-700 dark:text-amber-300':ui.softBtn" x-text="onList(i)?'🛒 ในลิสต์ ('+buyOf(i)+')':'＋ ใส่ลิสต์ซื้อ'"></button>
@@ -562,9 +574,12 @@ button:active{transform:scale(.94)}
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold opacity-70">คงเหลือ</span>
             <div class="flex items-center gap-1 rounded-full p-0.5 border" :class="ui.softBtn">
-              <button type="button" @click="dec(detailItem)" aria-label="ลดจำนวน" class="w-9 h-9 rounded-full text-lg font-extrabold flex items-center justify-center border" :class="ui.card">−</button>
-              <span class="min-w-10 text-center text-xl font-extrabold" x-text="Number(detailItem.qty)||0"></span>
-              <button type="button" @click="inc(detailItem)" aria-label="เพิ่มจำนวน" class="w-9 h-9 rounded-full text-lg font-extrabold flex items-center justify-center border" :class="ui.card">＋</button>
+              <button type="button" @click="dec(detailItem)" :disabled="!!stockBusy[detailItem.id] || !Number(detailItem.qty)" aria-label="ลดจำนวน 1 ชิ้น" class="qty-step rounded-full text-lg font-extrabold flex items-center justify-center border" :class="ui.card">−</button>
+              <div class="qty-reading" role="status">
+                    <span class="text-xl font-extrabold" x-text="Number(detailItem.qty)||0"></span>
+                    <span class="qty-state opacity-70" x-text="stockBusy[detailItem.id]?'รอยืนยัน':'ชิ้น'"></span>
+                  </div>
+              <button type="button" @click="inc(detailItem)" :disabled="!!stockBusy[detailItem.id]" aria-label="เพิ่มจำนวน 1 ชิ้น" class="qty-step rounded-full text-lg font-extrabold flex items-center justify-center border" :class="ui.card">＋</button>
             </div>
           </div>
           <div class="h-1.5 rounded-full bg-slate-200/80 dark:bg-zinc-700/80 overflow-hidden">
@@ -611,15 +626,17 @@ button:active{transform:scale(.94)}
   </div>
 
   <!-- Modal เพิ่ม/แก้ไขสินค้า -->
-  <div x-show="!!f" class="fixed inset-0 z-40 bg-black/60 flex items-end justify-center" @click.self="closeForm()">
-    <template x-if="!!f"><div class="sheet-lock w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-t-3xl border-t p-4 space-y-3 pb-safe" :class="ui.modal">
-      <div class="space-y-3">
+  <div x-show="!!f" class="item-form-layer fixed z-40 bg-black/60 flex items-end justify-center" :style="itemFormViewport" x-effect="f && syncItemViewport()" @click.self="closeForm()">
+    <template x-if="!!f"><div class="sheet-lock item-sheet w-full max-w-xl rounded-t-3xl border-t" role="dialog" aria-modal="true" aria-labelledby="stocky-item-title" :aria-busy="savingItem" :class="ui.modal">
+      <div class="item-sheet-scroll space-y-3" @input="if(!savingItem) formIssue=''">
         <div class="flex items-center justify-between">
-          <h3 class="font-extrabold text-lg" x-text="f && f.id ? '✏️ แก้ไขรายการ' : '✨ เพิ่มของใช้ใหม่'"></h3>
-          <button type="button" @click="closeForm()" aria-label="ปิด" class="w-8 h-8 rounded-full flex items-center justify-center opacity-70">✕</button>
+          <h3 id="stocky-item-title" class="font-extrabold text-lg" x-text="f && f.id ? '✏️ แก้ไขรายการ' : '✨ เพิ่มของใช้ใหม่'"></h3>
+          <button type="button" @click="closeForm()" :disabled="savingItem" aria-label="ปิด" class="w-11 h-11 rounded-full flex items-center justify-center opacity-70 disabled:opacity-40">✕</button>
         </div>
 
-        <input x-model="f.name" placeholder="ชื่อสินค้า เช่น สบู่เหลว, โฟมล้างหน้า *" class="w-full rounded-2xl border p-3.5 text-sm outline-none" :class="ui.input" autocomplete="off">
+        <label class="block text-sm font-bold">ชื่อของใช้ <span class="text-rose-500" aria-hidden="true">*</span>
+          <input x-ref="itemName" x-model="f.name" aria-required="true" placeholder="เช่น สบู่เหลว หรือโฟมล้างหน้า" class="mt-1 w-full rounded-2xl border p-3.5 text-sm outline-none" :class="ui.input" autocomplete="off">
+        </label>
 
         <!-- ของที่มีอยู่แล้ว (ช่วยพิมพ์ + กันเพิ่มซ้ำ) -->
         <div x-show="nameHints.length" class="rounded-2xl border overflow-hidden" :class="ui.softBtn">
@@ -744,12 +761,16 @@ button:active{transform:scale(.94)}
           </label>
         </div>
 
-        <div class="flex gap-2 pt-1">
-          <button type="button" x-show="f && f.id" @click="del()" class="px-4 py-3.5 rounded-2xl border border-rose-400 text-rose-500 font-bold">🗑</button>
-          <button type="button" @click="closeForm()" class="flex-1 py-3.5 rounded-2xl border font-semibold" :class="ui.softBtn">ยกเลิก</button>
-          <button type="button" @click="commit()" :disabled="savingItem" class="flex-[2] py-3.5 rounded-2xl font-extrabold shadow-sm disabled:opacity-50" :class="ui.primary" x-text="savingItem?'กำลังบันทึก…':'บันทึก'"></button>
-        </div>
       </div>
+      <footer class="item-sheet-actions border-t space-y-2" :class="ui.modal">
+        <p role="alert" x-show="formIssue" class="text-xs font-bold text-rose-700 dark:text-rose-300" x-text="formIssue"></p>
+        <p role="status" x-show="savingItem" class="text-xs opacity-75" x-text="online?'รอยืนยันจากคลัง…':'การเชื่อมต่อขาด กำลังรอกลับมาออนไลน์'"></p>
+        <div class="flex gap-2">
+          <button type="button" x-show="f && f.id" @click="del()" :disabled="savingItem" aria-label="ลบรายการ" class="px-4 py-3.5 rounded-2xl border border-rose-400 text-rose-500 font-bold disabled:opacity-45">🗑</button>
+          <button type="button" @click="closeForm()" :disabled="savingItem" class="flex-1 py-3.5 rounded-2xl border font-semibold disabled:opacity-45" :class="ui.softBtn">ยกเลิก</button>
+          <button type="button" @click="commit()" :disabled="savingItem" class="flex-[2] py-3.5 rounded-2xl font-extrabold shadow-sm disabled:opacity-50" :class="ui.primary" x-text="savingItem?'กำลังบันทึก…':(f.id?'บันทึกการแก้ไข':'บันทึกของใช้')"></button>
+        </div>
+      </footer>
     </div></template>
   </div>
 
@@ -837,15 +858,16 @@ button:active{transform:scale(.94)}
             <p class="font-bold" x-text="'สแกนเลขของ: '+(hitInfo&&hitInfo.label?hitInfo.label:'ขนาด/ล็อตอื่น')"></p>
             <p class="opacity-70" x-text="'= '+(hitInfo?hitInfo.units:1)+' ชิ้นต่อครั้ง'"></p>
           </div>
-          <button type="button" @click="incBy({id:hit,...items[hit]}, hitInfo.units)" class="shrink-0 px-4 py-2.5 rounded-2xl font-extrabold text-sm" :class="ui.primary" x-text="'＋'+(hitInfo?hitInfo.units:1)+' ชิ้น'"></button>
+          <button type="button" @click="incBy({id:hit,...items[hit]}, hitInfo.units)" :disabled="!!stockBusy[hit]" class="qty-action shrink-0 px-4 py-2.5 rounded-2xl font-extrabold text-sm" :class="ui.primary" x-text="'＋'+(hitInfo?hitInfo.units:1)+' ชิ้น'"></button>
         </div>
         <div class="flex items-center justify-center gap-6 py-2">
-          <button type="button" @click="dec({id:hit,...items[hit]})" aria-label="ลดจำนวน" class="w-16 h-16 rounded-2xl border text-3xl font-extrabold" :class="ui.stepBtn">−</button>
-          <div class="text-center">
+          <button type="button" @click="dec({id:hit,...items[hit]})" :disabled="!!stockBusy[hit] || !Number(items[hit].qty)" aria-label="ลดจำนวน 1 ชิ้น" class="qty-action w-16 h-16 rounded-2xl border text-3xl font-extrabold" :class="ui.stepBtn">−</button>
+          <div class="text-center" role="status">
             <span class="text-4xl font-extrabold" x-text="Number(items[hit].qty)||0"></span>
+            <span class="qty-state opacity-70" x-text="stockBusy[hit]?'รอยืนยัน':'ชิ้น'"></span>
             <span x-show="Number(items[hit].min)>0" class="block text-xs opacity-70 mt-1">ขั้นต่ำ <span x-text="items[hit].min"></span></span>
           </div>
-          <button type="button" @click="inc({id:hit,...items[hit]})" aria-label="เพิ่มจำนวน" class="w-16 h-16 rounded-2xl border text-3xl font-extrabold" :class="ui.stepBtn">＋</button>
+          <button type="button" @click="inc({id:hit,...items[hit]})" :disabled="!!stockBusy[hit]" aria-label="เพิ่มจำนวน 1 ชิ้น" class="qty-action w-16 h-16 rounded-2xl border text-3xl font-extrabold" :class="ui.stepBtn">＋</button>
         </div>
         <button type="button" @click="hit=null" class="w-full py-4 rounded-2xl font-extrabold" :class="ui.primary">เสร็จสิ้น ✨</button>
       </div>
@@ -1087,7 +1109,7 @@ Alpine.data('app', () => ({
   ready:false, online:false, showAdv:false,
   items:{}, customCats:null,
   q:'', cat:'all', st:'all', sortBy:'name',
-  f:null, catForm:null,
+  f:null, catForm:null, formIssue:'', itemFormViewport:{},
   scan:false, scanMsg:'', scanForForm:false, _handlingScan:false, _scanSeq:0, hitInfo:null, choice:null, drag:null,
   readerId:'reader-0',
   torchOn:false,
@@ -1136,6 +1158,10 @@ Alpine.data('app', () => ({
   init(){
     this.lockPortrait();
     this.applyThemeClass();
+    const syncForm=()=>{if(this.f) this.syncItemViewport();};
+    window.visualViewport?.addEventListener('resize',syncForm);
+    window.visualViewport?.addEventListener('scroll',syncForm);
+    window.addEventListener('resize',syncForm);
     ['gesturestart','gesturechange','gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), {passive:false}));
     window.addEventListener('stocky-update', () => { this.updateReady = true; });
     // ปุ่ม Back ของมือถือ: ปิด modal ชั้นบนสุดแทนการออกจากแอป
@@ -1152,6 +1178,7 @@ Alpine.data('app', () => ({
     });
     window.addEventListener('popstate', () => {
       if(!this._ov) return;
+      if(this.f && this.savingItem){history.pushState({ov:1},'');return;}
       if(this.scanMatches) this.scanMatches = null;
       else if(this.choice) this.choice = null;
       else if(this.hit) this.hit = null;
@@ -1232,6 +1259,19 @@ Alpine.data('app', () => ({
     if(!result.committed) return this.flash('รายการเปลี่ยนแล้ว จึงไม่เขียนทับเพื่อกู้คืน');
     this.undoData=null;
     this.flash('กู้คืนรายการแล้ว ↩️');
+  },
+  syncItemViewport(){
+    const v=window.visualViewport;
+    const top=Math.max(0,Math.round(v?.offsetTop||0));
+    const height=Math.max(0,Math.round(v?.height||window.innerHeight));
+    const prior=this.itemFormViewport;
+    if(prior['--form-top']!==top+'px' || prior['--form-height']!==height+'px'){
+      this.itemFormViewport={'--form-top':top+'px','--form-height':height+'px'};
+    }
+  },
+  itemIssue(message){
+    this.formIssue=message;
+    return this.flash(message);
   },
   closeForm(){
     if(this.savingItem) return;
@@ -1647,16 +1687,22 @@ Alpine.data('app', () => ({
   pickHint(h){ this.f = null; this.detail = h.id; },
   useHint(h){ if(!this.f) return; this.f.name = h.name; this.f.cat = this.resolveCatKey(h.cat); },
   add(pre = {}){
+    this.formIssue='';
     const defaultCat = this.cat !== 'all' ? this.cat : (this.allCats[0]?.k || '');
     this.lookup = {busy:false, src:'', miss:false, detail:''};
     this.f = {name:'', cat:defaultCat, barcode:'', img:'', imgUrl:'', qty:1, min:0, price:0, exp:'', note:'', codes:[], ...pre};
     this._f0 = JSON.stringify(this.f);
   },
-  edit(i){ i={...i,...stockFields(stockLots(i))}; this.lookup = {busy:false, src:'', miss:false, detail:''}; this.f = {...i, codes: this.codeList(i), cat: this.resolveCatKey(i.cat), exp: i.exp || '', note: i.note || '', imgUrl: /^https?:/.test(i.img || '') ? i.img : ''}; this._f0 = JSON.stringify(this.f); },
+  edit(i){ this.formIssue=''; i={...i,...stockFields(stockLots(i))}; this.lookup = {busy:false, src:'', miss:false, detail:''}; this.f = {...i, codes: this.codeList(i), cat: this.resolveCatKey(i.cat), exp: i.exp || '', note: i.note || '', imgUrl: /^https?:/.test(i.img || '') ? i.img : ''}; this._f0 = JSON.stringify(this.f); },
   async commit(){
     const f = this.f;
-    if(this.savingItem || !this.onlineForWrite()) return;
-    if(!f || !f.name || !f.name.trim()) return this.flash('ใส่ชื่อสินค้าก่อนน้า');
+    if(!f || this.savingItem) return;
+    this.formIssue='';
+    if(!f.name || !f.name.trim()){
+      this.$nextTick?.(()=>this.$refs?.itemName?.focus());
+      return this.itemIssue('ใส่ชื่อของใช้ก่อนบันทึก');
+    }
+    if(!this.onlineForWrite()){this.formIssue=this.toast;return;}
     const bc = String(f.barcode || '').trim();
     const codesObj = {};
     for(const c of (f.codes || [])){
@@ -1669,12 +1715,12 @@ Alpine.data('app', () => ({
       if(dupName && !confirm('มี "' + dupName.name + '"' + (dupName.retired ? ' (เลิกใช้แล้ว)' : '') + ' อยู่ในรายการแล้ว ต้องการเพิ่มซ้ำจริงไหม?')) return;
     }
     const prevCodes=new Set(f.id ? [this.items[f.id]?.barcode, ...Object.keys(this.items[f.id]?.codes || {})] : []);
-    if(bc && !this.catKey(bc)) return this.flash('ตรวจรูปแบบบาร์โค้ดอีกครั้ง');
+    if(bc && !this.catKey(bc)) return this.itemIssue('ตรวจรูปแบบบาร์โค้ดอีกครั้ง');
     const clash=[bc,...Object.keys(codesObj)].filter(c=>c&&!prevCodes.has(c))
       .flatMap(c=>this.barcodeMatches(c)).find(x=>x.item.id!==f.id);
-    if(clash) return this.flash('บาร์โค้ดนี้อยู่กับ “'+clash.item.name+'” แล้ว กรุณาใช้รายการเดิมหรือเปลี่ยนรหัส');
+    if(clash) return this.itemIssue('บาร์โค้ดนี้อยู่กับ “'+clash.item.name+'” แล้ว กรุณาใช้รายการเดิมหรือเปลี่ยนรหัส');
     const qty = stockQty(f.qty), min = stockQty(f.min), exp = lotDay(f.exp);
-    if(f.exp && !exp) return this.flash('วันหมดอายุไม่ถูกต้อง');
+    if(f.exp && !exp) return this.itemIssue('วันหมดอายุไม่ถูกต้อง');
     const opened=JSON.parse(this._f0 || '{}');
     const qtyChanged=f.id && qty!==stockQty(opened.qty);
     const expChanged=f.id && exp!==lotDay(opened.exp);
@@ -1716,15 +1762,15 @@ Alpine.data('app', () => ({
           if(next.qty<=min || (this.expMeta(next)?.urgent && next.expAck!==next.exp)) next.onList=true;
           return next;
         },{applyLocally:false}));
-        if(!reply) return;
-        if(!reply.committed){this.flash('ข้อมูลเปลี่ยนระหว่างแก้ไข ยังไม่บันทึก กรุณาเปิดรายการใหม่');return;}
+        if(!reply){this.formIssue=this.toast;return;}
+        if(!reply.committed) return this.itemIssue('ข้อมูลเปลี่ยนระหว่างแก้ไข ยังไม่บันทึก กรุณาเปิดรายการใหม่');
         saved=reply.snapshot.val();
       }else{
         const fields=stockFields([{qty,exp}]);
         saved={...data,...fields,createdAt:Date.now()};
         if(!await this.writeConfirmed(async()=>{
           await set(push(ref(db,this.base()+'items')),saved);return true;
-        })) return;
+        })){this.formIssue=this.toast;return;}
       }
       if(this.f===f) this.f=null;
       this.flash('บันทึกเรียบร้อย ✨');

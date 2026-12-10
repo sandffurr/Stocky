@@ -1,4 +1,4 @@
-const VERSION = 'v28';
+const VERSION = 'v29';
 const CACHE = 'stocky-' + VERSION;
 const here = self.registration.scope;
 const INDEX = new URL('index.html',here).href;
