@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Stocky</title>
-<meta name="stocky-build" content="v29">
+<meta name="stocky-build" content="v30">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#fdf2f8">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -32,6 +32,9 @@ html,body{overscroll-behavior:none}
 .item-sheet{display:flex;flex-direction:column;max-height:min(92vh,calc(100% - 8px));overflow:hidden;}
 .item-sheet-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:1rem;-webkit-overflow-scrolling:touch;}
 .item-sheet-actions{flex:none;padding:.65rem 1rem max(.65rem,env(safe-area-inset-bottom));}
+.item-essentials{display:grid;grid-template-columns:minmax(0,1fr) minmax(82px,26%);gap:.65rem;}
+.item-more-toggle{min-height:44px;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:.5rem;}
+.item-extra-panel{padding-top:.75rem;border-top:1px solid rgba(148,163,184,.35);}
 .qty-step{width:44px;height:44px;}
 .qty-step:disabled,.qty-action:disabled{opacity:.45;cursor:default;transform:none;}
 .qty-reading{min-width:32px;text-align:center;line-height:1.1;padding-inline:2px;}
@@ -658,7 +661,34 @@ button:active{transform:scale(.94)}
           </template>
         </div>
 
-        <div class="flex gap-2">
+        <template x-if="f && !f.id">
+          <div class="space-y-3" data-item-basic>
+            <div class="item-essentials">
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center justify-between gap-1">
+                  <label for="stocky-add-category" class="text-xs font-bold">หมวด</label>
+                  <button type="button" @click="openCatModal()" class="text-[11px] underline shrink-0" :class="ui.accentText">＋ หมวด</button>
+                </div>
+                <select id="stocky-add-category" x-model="f.cat" x-effect="allCats.length; f && f.cat; $nextTick(() => { if(f) $el.value = f.cat; })" class="w-full min-w-0 rounded-2xl border p-3.5 text-sm outline-none" :class="ui.input">
+            <template x-for="c in allCats" :key="c.k">
+              <option :value="c.k" :selected="f && c.k === f.cat" x-text="c.e+' '+c.n"></option>
+            </template>
+          </select>
+              </div>
+              <label class="text-xs font-bold">จำนวน (ชิ้น)
+                <input x-model.number="f.qty" type="number" min="0" inputmode="numeric" class="mt-1 w-full rounded-2xl border p-3.5 text-sm font-bold outline-none" :class="ui.input">
+              </label>
+            </div>
+            <div class="flex flex-wrap items-stretch gap-2">
+              <button type="button" @click="itemExtraOpen=!itemExtraOpen" :aria-expanded="itemExtraOpen" aria-controls="stocky-item-details" class="item-more-toggle flex-1 rounded-xl border px-3 py-2 text-xs font-bold" :class="ui.softBtn">
+                <span>รายละเอียดเพิ่มเติม</span><span aria-hidden="true" x-text="itemExtraOpen?'⌃':'⌄'"></span>
+              </button>
+              <button type="button" @click="openScan(true)" class="min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold" :class="ui.card">📷 สแกน</button>
+            </div>
+            <p x-show="f.barcode && !itemExtraOpen" role="status" class="text-xs opacity-75 break-all" x-text="lookup.busy?'กำลังค้นหาจากบาร์โค้ด…':(lookup.miss?'ใส่บาร์โค้ดแล้ว กรอกชื่อเองได้':'บาร์โค้ด '+f.barcode)"></p>
+          </div>
+        </template>
+        <div x-show="f.id" class="flex gap-2">
           <select x-model="f.cat" x-effect="allCats.length; f && f.cat; $nextTick(() => { if(f) $el.value = f.cat; })" class="flex-1 rounded-2xl border p-3.5 text-sm outline-none" :class="ui.input">
             <template x-for="c in allCats" :key="c.k">
               <option :value="c.k" :selected="f && c.k === f.cat" x-text="c.e+' '+c.n"></option>
@@ -667,98 +697,100 @@ button:active{transform:scale(.94)}
           <button type="button" @click="openCatModal()" class="px-3.5 rounded-2xl border text-xs font-bold shrink-0" :class="ui.softBtn">＋ หมวด</button>
         </div>
 
-        <div class="flex gap-2">
-          <input x-model="f.barcode" placeholder="เลขบาร์โค้ด (สแกนหรือพิมพ์)" inputmode="numeric" class="flex-1 min-w-0 rounded-2xl border p-3.5 text-sm outline-none" :class="ui.input">
-          <button type="button" @click="openScan(true)" aria-label="สแกนบาร์โค้ดใส่ช่องนี้" class="px-4 rounded-2xl border text-lg" :class="ui.softBtn">📷</button>
-          <button type="button" @click="lookupInto(f.barcode)" aria-label="ค้นหาชื่อสินค้าจากบาร์โค้ด" class="px-4 rounded-2xl border text-lg" :class="ui.softBtn">🔎</button>
-        </div>
-
-        <!-- บาร์โค้ดอื่นของสินค้านี้ (ล็อต / ขนาด / แพ็ก) -->
-        <div class="space-y-2">
-          <template x-for="(c, ci) in f.codes" :key="ci">
-            <div class="rounded-2xl border p-2.5 space-y-1.5" :class="ui.softBtn">
-              <div class="flex gap-1.5">
-                <input x-model="c.code" inputmode="numeric" placeholder="เลขบาร์โค้ดอื่น" class="flex-1 min-w-0 rounded-xl border p-2.5 text-sm outline-none" :class="ui.input">
-                <button type="button" @click="f.codes.splice(ci,1)" aria-label="ลบเลขนี้" class="w-10 rounded-xl border text-sm" :class="ui.card">✕</button>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <input x-model="c.label" maxlength="20" placeholder="ป้าย เช่น ล็อตใหม่ / 500 มล. / แพ็ก" class="flex-1 min-w-0 rounded-xl border p-2.5 text-sm outline-none" :class="ui.input">
-                <span class="text-[11px] font-semibold shrink-0">ได้</span>
-                <input x-model.number="c.units" type="number" min="1" inputmode="numeric" class="w-16 rounded-xl border p-2.5 text-sm font-bold text-center outline-none" :class="ui.input">
-                <span class="text-[11px] font-semibold shrink-0">ชิ้น</span>
-              </div>
-              <div class="flex gap-1.5">
-                <template x-for="l in ['ล็อตใหม่','ขนาดอื่น','แพ็ก']" :key="l">
-                  <button type="button" @click="c.label=l" class="px-2.5 py-0.5 rounded-full border text-[11px] font-semibold" :class="c.label===l?ui.chipActive:ui.chip" x-text="l"></button>
-                </template>
-              </div>
-            </div>
-          </template>
+        <div id="stocky-item-details" x-show="f.id || itemExtraOpen" class="space-y-3" :class="!f.id?'item-extra-panel':''">
           <div class="flex gap-2">
-            <button type="button" @click="f.codes.push({code:'',label:'',units:1})" class="flex-1 py-2 rounded-xl border border-dashed text-xs font-bold" :class="ui.softBtn">＋ บาร์โค้ดอื่นของสินค้านี้ (ล็อต / ขนาด / แพ็ก)</button>
-            <button type="button" @click="openScan('code')" aria-label="สแกนบาร์โค้ดอื่น" class="px-3.5 rounded-xl border text-base" :class="ui.softBtn">📷</button>
+            <input x-model="f.barcode" placeholder="เลขบาร์โค้ด (สแกนหรือพิมพ์)" inputmode="numeric" class="flex-1 min-w-0 rounded-2xl border p-3.5 text-sm outline-none" :class="ui.input">
+            <button type="button" @click="openScan(true)" aria-label="สแกนบาร์โค้ดใส่ช่องนี้" class="px-4 rounded-2xl border text-lg" :class="ui.softBtn">📷</button>
+            <button type="button" @click="lookupInto(f.barcode)" aria-label="ค้นหาชื่อสินค้าจากบาร์โค้ด" class="px-4 rounded-2xl border text-lg" :class="ui.softBtn">🔎</button>
           </div>
-        </div>
 
-        <div x-show="lookup.busy||lookup.src||lookup.miss" class="text-[11px] font-semibold rounded-xl px-3 py-2 space-y-1" :class="ui.softBtn">
-          <div class="flex items-center gap-2">
-            <span x-show="lookup.busy" class="inline-block w-3 h-3 rounded-full border-2 border-current border-t-transparent animate-spin"></span>
-            <span class="flex-1" x-text="lookup.busy?'กำลังค้นหาชื่อสินค้า…':(lookup.src?('✨ เติมข้อมูลจาก '+lookup.src+' กรุณาตรวจและแก้ไขได้'):'ไม่พบข้อมูลสินค้านี้ กรอกชื่อเองได้เลย')"></span>
-            <button type="button" x-show="lookup.miss" @click="lookupInto(f.barcode)" class="underline font-bold shrink-0">ลองอีกครั้ง</button>
-          </div>
-          <p x-show="lookup.miss&&lookup.detail" class="font-normal opacity-70 break-words" x-text="lookup.detail"></p>
-        </div>
-
-        <div class="flex gap-3 items-center">
-          <div class="w-20 h-20 shrink-0 rounded-2xl flex items-center justify-center text-3xl overflow-hidden border" :class="ui.thumb">
-            <template x-if="f && f.img"><img :src="f.img" class="w-full h-full object-cover" alt=""></template>
-            <template x-if="f && !f.img"><span x-text="catOf(f.cat).e"></span></template>
-          </div>
-          <div class="flex-1 space-y-2 min-w-0">
-            <input x-model="f.imgUrl" @change="urlImg()" placeholder="วางลิงก์รูปภาพ (URL)" class="w-full rounded-xl border p-2.5 text-xs outline-none" :class="ui.input">
+          <!-- บาร์โค้ดอื่นของสินค้านี้ (ล็อต / ขนาด / แพ็ก) -->
+          <div class="space-y-2">
+            <template x-for="(c, ci) in f.codes" :key="ci">
+              <div class="rounded-2xl border p-2.5 space-y-1.5" :class="ui.softBtn">
+                <div class="flex gap-1.5">
+                  <input x-model="c.code" inputmode="numeric" placeholder="เลขบาร์โค้ดอื่น" class="flex-1 min-w-0 rounded-xl border p-2.5 text-sm outline-none" :class="ui.input">
+                  <button type="button" @click="f.codes.splice(ci,1)" aria-label="ลบเลขนี้" class="w-10 rounded-xl border text-sm" :class="ui.card">✕</button>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input x-model="c.label" maxlength="20" placeholder="ป้าย เช่น ล็อตใหม่ / 500 มล. / แพ็ก" class="flex-1 min-w-0 rounded-xl border p-2.5 text-sm outline-none" :class="ui.input">
+                  <span class="text-[11px] font-semibold shrink-0">ได้</span>
+                  <input x-model.number="c.units" type="number" min="1" inputmode="numeric" class="w-16 rounded-xl border p-2.5 text-sm font-bold text-center outline-none" :class="ui.input">
+                  <span class="text-[11px] font-semibold shrink-0">ชิ้น</span>
+                </div>
+                <div class="flex gap-1.5">
+                  <template x-for="l in ['ล็อตใหม่','ขนาดอื่น','แพ็ก']" :key="l">
+                    <button type="button" @click="c.label=l" class="px-2.5 py-0.5 rounded-full border text-[11px] font-semibold" :class="c.label===l?ui.chipActive:ui.chip" x-text="l"></button>
+                  </template>
+                </div>
+              </div>
+            </template>
             <div class="flex gap-2">
-              <label class="flex-1 text-center py-2 rounded-xl border text-xs font-semibold cursor-pointer" :class="ui.softBtn">📸 ถ่าย/เลือกรูป
-                <input type="file" accept="image/*" class="hidden" @change="pickImg($event)">
-              </label>
-              <button type="button" x-show="f && f.img" @click="f.img='';f.imgUrl=''" class="px-3 rounded-xl border text-xs" :class="ui.softBtn">ลบรูป</button>
+              <button type="button" @click="f.codes.push({code:'',label:'',units:1})" class="flex-1 py-2 rounded-xl border border-dashed text-xs font-bold" :class="ui.softBtn">＋ บาร์โค้ดอื่นของสินค้านี้ (ล็อต / ขนาด / แพ็ก)</button>
+              <button type="button" @click="openScan('code')" aria-label="สแกนบาร์โค้ดอื่น" class="px-3.5 rounded-xl border text-base" :class="ui.softBtn">📷</button>
             </div>
           </div>
-        </div>
 
-        <div class="grid grid-cols-3 gap-2 text-xs">
-          <label class="font-semibold">คงเหลือตอนนี้
-            <input x-model.number="f.qty" type="number" min="0" inputmode="numeric" class="mt-1 w-full rounded-2xl border p-3 text-base font-bold outline-none" :class="ui.input">
-          </label>
-          <label class="font-semibold">เตือนเมื่อเหลือ ≤ <span class="font-normal opacity-70 text-[11px]">(0 = ไม่เตือน)</span>
-            <input x-model.number="f.min" type="number" min="0" inputmode="numeric" class="mt-1 w-full rounded-2xl border p-3 text-base font-bold outline-none" :class="ui.input">
-          </label>
-          <label class="font-semibold">ราคา/ชิ้น (฿)
-            <input x-model.number="f.price" type="number" min="0" inputmode="decimal" class="mt-1 w-full rounded-2xl border p-3 text-base font-bold outline-none" :class="ui.input">
-          </label>
-        </div>
+          <div x-show="lookup.busy||lookup.src||lookup.miss" class="text-[11px] font-semibold rounded-xl px-3 py-2 space-y-1" :class="ui.softBtn">
+            <div class="flex items-center gap-2">
+              <span x-show="lookup.busy" class="inline-block w-3 h-3 rounded-full border-2 border-current border-t-transparent animate-spin"></span>
+              <span class="flex-1" x-text="lookup.busy?'กำลังค้นหาชื่อสินค้า…':(lookup.src?('✨ เติมข้อมูลจาก '+lookup.src+' กรุณาตรวจและแก้ไขได้'):'ไม่พบข้อมูลสินค้านี้ กรอกชื่อเองได้เลย')"></span>
+              <button type="button" x-show="lookup.miss" @click="lookupInto(f.barcode)" class="underline font-bold shrink-0">ลองอีกครั้ง</button>
+            </div>
+            <p x-show="lookup.miss&&lookup.detail" class="font-normal opacity-70 break-words" x-text="lookup.detail"></p>
+          </div>
 
-        <div x-show="f.id && usage(f) && usage(f).min !== (Number(f.min)||0)" class="rounded-2xl border px-3 py-2.5 text-xs flex items-center gap-2.5" :class="ui.softBtn">
-          <span class="text-base">💡</span>
-          <span class="flex-1">จากที่แกะของชิ้นนี้ราว <b x-text="Math.round((usage(f)?.perWeek||0)*10)/10"></b> ชิ้น/สัปดาห์ แนะนำให้เตือนเมื่อเหลือ ≤ <b x-text="usage(f)?.min"></b> (พอใช้ราว 7 วัน)</span>
-          <button type="button" @click="f.min=usage(f).min" class="shrink-0 px-3 py-1.5 rounded-full font-bold" :class="ui.primary">ใช้ค่านี้</button>
-        </div>
+          <div class="flex gap-3 items-center">
+            <div class="w-20 h-20 shrink-0 rounded-2xl flex items-center justify-center text-3xl overflow-hidden border" :class="ui.thumb">
+              <template x-if="f && f.img"><img :src="f.img" class="w-full h-full object-cover" alt=""></template>
+              <template x-if="f && !f.img"><span x-text="catOf(f.cat).e"></span></template>
+            </div>
+            <div class="flex-1 space-y-2 min-w-0">
+              <input x-model="f.imgUrl" @change="urlImg()" placeholder="วางลิงก์รูปภาพ (URL)" class="w-full rounded-xl border p-2.5 text-xs outline-none" :class="ui.input">
+              <div class="flex gap-2">
+                <label class="flex-1 text-center py-2 rounded-xl border text-xs font-semibold cursor-pointer" :class="ui.softBtn">📸 ถ่าย/เลือกรูป
+                  <input type="file" accept="image/*" class="hidden" @change="pickImg($event)">
+                </label>
+                <button type="button" x-show="f && f.img" @click="f.img='';f.imgUrl=''" class="px-3 rounded-xl border text-xs" :class="ui.softBtn">ลบรูป</button>
+              </div>
+            </div>
+          </div>
 
-        <label class="block text-xs font-semibold">ซื้อครั้งละ (ชิ้น) <span class="font-normal opacity-70 text-[11px]">เว้นว่าง = ให้แอปคำนวณให้</span>
-          <input x-model.number="f.buyEach" type="number" min="0" inputmode="numeric" placeholder="อัตโนมัติ" class="mt-1 w-full rounded-2xl border p-3 text-base font-bold outline-none" :class="ui.input">
-        </label>
+          <div class="grid gap-2 text-xs" :class="f.id?'grid-cols-3':'grid-cols-2'">
+            <label x-show="f.id" class="font-semibold">คงเหลือตอนนี้
+              <input x-model.number="f.qty" type="number" min="0" inputmode="numeric" class="mt-1 w-full rounded-2xl border p-3 text-base font-bold outline-none" :class="ui.input">
+            </label>
+            <label class="font-semibold">เตือนเมื่อเหลือ ≤ <span class="font-normal opacity-70 text-[11px]">(0 = ไม่เตือน)</span>
+              <input x-model.number="f.min" type="number" min="0" inputmode="numeric" class="mt-1 w-full rounded-2xl border p-3 text-base font-bold outline-none" :class="ui.input">
+            </label>
+            <label class="font-semibold">ราคา/ชิ้น (฿)
+              <input x-model.number="f.price" type="number" min="0" inputmode="decimal" class="mt-1 w-full rounded-2xl border p-3 text-base font-bold outline-none" :class="ui.input">
+            </label>
+          </div>
 
-        <div class="rounded-2xl p-2.5 border flex items-center justify-between text-xs" :class="ui.softBtn">
-          <span>สถานะอัตโนมัติ:</span>
-          <span class="px-2.5 py-1 rounded-full font-bold" :class="stateMeta(f).badge" x-text="stateMeta(f).label"></span>
-        </div>
+          <div x-show="f.id && usage(f) && usage(f).min !== (Number(f.min)||0)" class="rounded-2xl border px-3 py-2.5 text-xs flex items-center gap-2.5" :class="ui.softBtn">
+            <span class="text-base">💡</span>
+            <span class="flex-1">จากที่แกะของชิ้นนี้ราว <b x-text="Math.round((usage(f)?.perWeek||0)*10)/10"></b> ชิ้น/สัปดาห์ แนะนำให้เตือนเมื่อเหลือ ≤ <b x-text="usage(f)?.min"></b> (พอใช้ราว 7 วัน)</span>
+            <button type="button" @click="f.min=usage(f).min" class="shrink-0 px-3 py-1.5 rounded-full font-bold" :class="ui.primary">ใช้ค่านี้</button>
+          </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-          <label class="font-semibold">วันหมดอายุของล็อตแรกที่มีวันระบุ
-            <input x-model="f.exp" type="date" class="mt-1 w-full rounded-2xl border p-3 text-sm outline-none" :class="ui.input">
+          <label class="block text-xs font-semibold">ซื้อครั้งละ (ชิ้น) <span class="font-normal opacity-70 text-[11px]">เว้นว่าง = ให้แอปคำนวณให้</span>
+            <input x-model.number="f.buyEach" type="number" min="0" inputmode="numeric" placeholder="อัตโนมัติ" class="mt-1 w-full rounded-2xl border p-3 text-base font-bold outline-none" :class="ui.input">
           </label>
-          <label class="font-semibold">หมายเหตุ
-            <input x-model="f.note" type="text" placeholder="เช่น สูตรอ่อนโยน, ชั้นล่างตู้เย็น" class="mt-1 w-full rounded-2xl border p-3 text-sm outline-none" :class="ui.input">
-          </label>
+
+          <div class="rounded-2xl p-2.5 border flex items-center justify-between text-xs" :class="ui.softBtn">
+            <span>สถานะอัตโนมัติ:</span>
+            <span class="px-2.5 py-1 rounded-full font-bold" :class="stateMeta(f).badge" x-text="stateMeta(f).label"></span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <label class="font-semibold">วันหมดอายุของล็อตแรกที่มีวันระบุ
+              <input x-model="f.exp" type="date" class="mt-1 w-full rounded-2xl border p-3 text-sm outline-none" :class="ui.input">
+            </label>
+            <label class="font-semibold">หมายเหตุ
+              <input x-model="f.note" type="text" placeholder="เช่น สูตรอ่อนโยน, ชั้นล่างตู้เย็น" class="mt-1 w-full rounded-2xl border p-3 text-sm outline-none" :class="ui.input">
+            </label>
+          </div>
         </div>
 
       </div>
@@ -1109,7 +1141,7 @@ Alpine.data('app', () => ({
   ready:false, online:false, showAdv:false,
   items:{}, customCats:null,
   q:'', cat:'all', st:'all', sortBy:'name',
-  f:null, catForm:null, formIssue:'', itemFormViewport:{},
+  f:null, catForm:null, formIssue:'', itemFormViewport:{}, itemExtraOpen:false,
   scan:false, scanMsg:'', scanForForm:false, _handlingScan:false, _scanSeq:0, hitInfo:null, choice:null, drag:null,
   readerId:'reader-0',
   torchOn:false,
@@ -1688,12 +1720,13 @@ Alpine.data('app', () => ({
   useHint(h){ if(!this.f) return; this.f.name = h.name; this.f.cat = this.resolveCatKey(h.cat); },
   add(pre = {}){
     this.formIssue='';
+    this.itemExtraOpen=false;
     const defaultCat = this.cat !== 'all' ? this.cat : (this.allCats[0]?.k || '');
     this.lookup = {busy:false, src:'', miss:false, detail:''};
     this.f = {name:'', cat:defaultCat, barcode:'', img:'', imgUrl:'', qty:1, min:0, price:0, exp:'', note:'', codes:[], ...pre};
     this._f0 = JSON.stringify(this.f);
   },
-  edit(i){ this.formIssue=''; i={...i,...stockFields(stockLots(i))}; this.lookup = {busy:false, src:'', miss:false, detail:''}; this.f = {...i, codes: this.codeList(i), cat: this.resolveCatKey(i.cat), exp: i.exp || '', note: i.note || '', imgUrl: /^https?:/.test(i.img || '') ? i.img : ''}; this._f0 = JSON.stringify(this.f); },
+  edit(i){ this.formIssue=''; this.itemExtraOpen=true; i={...i,...stockFields(stockLots(i))}; this.lookup = {busy:false, src:'', miss:false, detail:''}; this.f = {...i, codes: this.codeList(i), cat: this.resolveCatKey(i.cat), exp: i.exp || '', note: i.note || '', imgUrl: /^https?:/.test(i.img || '') ? i.img : ''}; this._f0 = JSON.stringify(this.f); },
   async commit(){
     const f = this.f;
     if(!f || this.savingItem) return;
@@ -1715,12 +1748,12 @@ Alpine.data('app', () => ({
       if(dupName && !confirm('มี "' + dupName.name + '"' + (dupName.retired ? ' (เลิกใช้แล้ว)' : '') + ' อยู่ในรายการแล้ว ต้องการเพิ่มซ้ำจริงไหม?')) return;
     }
     const prevCodes=new Set(f.id ? [this.items[f.id]?.barcode, ...Object.keys(this.items[f.id]?.codes || {})] : []);
-    if(bc && !this.catKey(bc)) return this.itemIssue('ตรวจรูปแบบบาร์โค้ดอีกครั้ง');
+    if(bc && !this.catKey(bc)){this.itemExtraOpen=true;return this.itemIssue('ตรวจรูปแบบบาร์โค้ดอีกครั้ง');}
     const clash=[bc,...Object.keys(codesObj)].filter(c=>c&&!prevCodes.has(c))
       .flatMap(c=>this.barcodeMatches(c)).find(x=>x.item.id!==f.id);
-    if(clash) return this.itemIssue('บาร์โค้ดนี้อยู่กับ “'+clash.item.name+'” แล้ว กรุณาใช้รายการเดิมหรือเปลี่ยนรหัส');
+    if(clash){this.itemExtraOpen=true;return this.itemIssue('บาร์โค้ดนี้อยู่กับ “'+clash.item.name+'” แล้ว กรุณาใช้รายการเดิมหรือเปลี่ยนรหัส');}
     const qty = stockQty(f.qty), min = stockQty(f.min), exp = lotDay(f.exp);
-    if(f.exp && !exp) return this.itemIssue('วันหมดอายุไม่ถูกต้อง');
+    if(f.exp && !exp){this.itemExtraOpen=true;return this.itemIssue('วันหมดอายุไม่ถูกต้อง');}
     const opened=JSON.parse(this._f0 || '{}');
     const qtyChanged=f.id && qty!==stockQty(opened.qty);
     const expChanged=f.id && exp!==lotDay(opened.exp);
