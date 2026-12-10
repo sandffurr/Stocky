@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Stocky</title>
-<meta name="stocky-build" content="v30">
+<meta name="stocky-build" content="v31">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#fdf2f8">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,6 +27,11 @@ html,body{overscroll-behavior:none}
 .sheet-lock{overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y}
 .sheet-lock *{touch-action:pan-y!important;max-width:100%}
 .sheet-lock input,.sheet-lock select,.sheet-lock textarea{min-width:0}
+/* A native date input must not impose its intrinsic width on a narrow form. */
+.stocky-expiry-field{min-width:0;max-width:100%;}
+.stocky-expiry-control{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px;-webkit-appearance:none;appearance:none;}
+.stocky-expiry-control::-webkit-date-and-time-value{min-width:0;text-align:left;}
+.stocky-expiry-control::-webkit-datetime-edit{min-width:0;padding:0;}
 .sheet-lock button,.sheet-lock a,.sheet-lock label{touch-action:manipulation!important}
 .item-form-layer{inset-inline:0;top:var(--form-top,0px);height:var(--form-height,100%);}
 .item-sheet{display:flex;flex-direction:column;max-height:min(92vh,calc(100% - 8px));overflow:hidden;}
@@ -413,9 +418,9 @@ button:active{transform:scale(.94)}
         <h2 class="font-bold">ล็อตที่เพิ่งซื้อ</h2>
         <p class="text-xs opacity-70">ใส่วันหมดอายุของล็อตใหม่ได้ หรือเว้นว่างไว้ วันของล็อตเดิมจะไม่ถูกลบ</p>
         <template x-for="row in buyReview" :key="row.id">
-          <label class="block text-xs font-semibold">
+          <label class="stocky-expiry-field block text-xs font-semibold">
             <span x-text="row.name+' · '+fmt(row.buy)+' ชิ้น'"></span>
-            <input x-model="row.exp" type="date" :disabled="buying" class="mt-1 w-full rounded-xl border p-2.5" :class="ui.input">
+            <input x-model="row.exp" type="date" :disabled="buying" class="stocky-expiry-control mt-1 rounded-xl border p-2.5" :class="ui.input">
           </label>
         </template>
         <div class="flex gap-2">
@@ -784,8 +789,8 @@ button:active{transform:scale(.94)}
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-            <label class="font-semibold">วันหมดอายุของล็อตแรกที่มีวันระบุ
-              <input x-model="f.exp" type="date" class="mt-1 w-full rounded-2xl border p-3 text-sm outline-none" :class="ui.input">
+            <label class="stocky-expiry-field font-semibold">วันหมดอายุของล็อตแรกที่มีวันระบุ
+              <input x-model="f.exp" type="date" class="stocky-expiry-control mt-1 rounded-2xl border p-3 text-sm outline-none" :class="ui.input">
             </label>
             <label class="font-semibold">หมายเหตุ
               <input x-model="f.note" type="text" placeholder="เช่น สูตรอ่อนโยน, ชั้นล่างตู้เย็น" class="mt-1 w-full rounded-2xl border p-3 text-sm outline-none" :class="ui.input">
