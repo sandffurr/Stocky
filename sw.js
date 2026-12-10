@@ -1,7 +1,8 @@
-const CACHE = 'stocky-v27';
-const SHELL = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
-// ไลบรารีจาก CDN: แคชไว้ตั้งแต่ติดตั้ง เพื่อให้เปิดออฟไลน์ได้ตั้งแต่ครั้งแรก
-// (ถ้า URL/เวอร์ชันไม่ตรงกับใน index.html จะไม่เสียหาย แค่ไม่ได้ precache)
+const VERSION = 'v28';
+const CACHE = 'stocky-' + VERSION;
+const here = self.registration.scope;
+const INDEX = new URL('index.html',here).href;
+const FILES = ['manifest.json','icon-180.png','icon-192.png','icon-512.png'].map(p=>new URL(p,here).href);
 const CDN = [
   'https://cdn.tailwindcss.com/3.4.17',
   'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js',
@@ -9,28 +10,39 @@ const CDN = [
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js'
 ];
-self.addEventListener('install', e => {
-  e.waitUntil((async () => {
-    const c = await caches.open(CACHE);
-    await c.addAll(SHELL);
-    await Promise.allSettled(CDN.map(async u => { const res = await fetch(u); if (res.ok) await c.put(u, res); }));
+self.addEventListener('install', e=>{
+  e.waitUntil((async()=>{
+    const u=new URL(INDEX);
+    u.searchParams.set('stocky_build',VERSION);
+    const page=await fetch(u.href,{cache:'reload'});
+    if(!page.ok || !(await page.clone().text()).includes('<meta name="stocky-build" content="'+VERSION+'">')){
+      throw Error('Stocky '+VERSION+' shell not ready');
+    }
+    const c=await caches.open(CACHE);
+    await c.addAll(FILES);
+    await Promise.all([c.put(here,page.clone()),c.put(INDEX,page)]);
+    await Promise.allSettled(CDN.map(async url=>{
+      const asset=await fetch(url);
+      if(asset.ok) await c.put(url,asset);
+    }));
     await self.skipWaiting();
   })());
 });
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+self.addEventListener('activate',e=>{
+  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('stocky-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
-self.addEventListener('fetch', e => {
-  const r = e.request, u = new URL(r.url);
-  if (r.method !== 'GET' || u.hostname.endsWith('firebaseio.com') || u.hostname.endsWith('googleapis.com')) return;
-  // Open (Food|Beauty|Products|Pet Food) Facts: ไม่แคชผลค้นหา และไม่แคชรูป (กันโควต้าจาก opaque response)
-  if (/open(food|beauty|products|petfood)facts\.org$/.test(u.hostname)) return;
-  // stale-while-revalidate: เปิดไว (จาก cache) แล้วอัปเดตเบื้องหลัง
-  e.respondWith(caches.open(CACHE).then(async c => {
-    const hit = await c.match(r, {ignoreSearch: r.mode === 'navigate'});
-    const net = fetch(r)
-      .then(res => { if (res && (res.ok || res.type === 'opaque')) c.put(r, res.clone()); return res; })
-      .catch(async () => hit || (r.mode === 'navigate' && await c.match('./index.html')) || Response.error());
-    return hit || net;
-  }));
+self.addEventListener('fetch',e=>{
+  const r=e.request;
+  if(r.method!=='GET') return;
+  if(r.mode==='navigate' && r.url.startsWith(here)){
+    e.respondWith(caches.open(CACHE).then(async c=>await c.match(INDEX) || fetch(r)));
+  }else if(FILES.includes(r.url) || CDN.includes(r.url)){
+    e.respondWith(caches.open(CACHE).then(async c=>{
+      const hit=await c.match(r);
+      if(hit) return hit;
+      const res=await fetch(r);
+      if(res.ok || res.type==='opaque') await c.put(r,res.clone());
+      return res;
+    }));
+  }
 });

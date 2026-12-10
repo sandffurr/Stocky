@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Stocky</title>
+<meta name="stocky-build" content="v28">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#fdf2f8">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -392,7 +393,23 @@ button:active{transform:scale(.94)}
       </template>
     </select>
 
-    <button type="button" @click="restock()" :disabled="!checkedCount" class="w-full py-4 rounded-2xl disabled:opacity-40 font-extrabold text-sm shadow-sm" :class="ui.primary" x-text="checkedCount?('🛍️ ซื้อแล้ว '+checkedCount+' รายการ (฿'+fmt(totalChecked)+') · เติมเข้าสต็อก'):'🛍️ ติ๊กของที่ซื้อแล้ว เพื่อเติมเข้าสต็อก'"></button>
+    <template x-if="buyReview">
+      <div class="rounded-2xl border p-4 space-y-3" :class="ui.card">
+        <h2 class="font-bold">ล็อตที่เพิ่งซื้อ</h2>
+        <p class="text-xs opacity-70">ใส่วันหมดอายุของล็อตใหม่ได้ หรือเว้นว่างไว้ วันของล็อตเดิมจะไม่ถูกลบ</p>
+        <template x-for="row in buyReview" :key="row.id">
+          <label class="block text-xs font-semibold">
+            <span x-text="row.name+' · '+fmt(row.buy)+' ชิ้น'"></span>
+            <input x-model="row.exp" type="date" :disabled="buying" class="mt-1 w-full rounded-xl border p-2.5" :class="ui.input">
+          </label>
+        </template>
+        <div class="flex gap-2">
+          <button type="button" @click="buyReview=null" :disabled="buying" class="flex-1 border rounded-xl py-2" :class="ui.softBtn">ยกเลิก</button>
+          <button type="button" @click="confirmRestock()" :disabled="buying" class="flex-1 rounded-xl py-2 font-bold disabled:opacity-50" :class="ui.primary" x-text="buying?'กำลังเติม…':'ยืนยันเติมสต็อก'"></button>
+        </div>
+      </div>
+    </template>
+    <button type="button" x-show="!buyReview" @click="restock()"  :disabled="!checkedCount" class="w-full py-4 rounded-2xl disabled:opacity-40 font-extrabold text-sm shadow-sm" :class="ui.primary" x-text="checkedCount?('🛍️ ซื้อแล้ว '+checkedCount+' รายการ (฿'+fmt(totalChecked)+') · เติมเข้าสต็อก'):'🛍️ ติ๊กของที่ซื้อแล้ว เพื่อเติมเข้าสต็อก'"></button>
   </section>
 
   <!-- SETTINGS -->
@@ -480,13 +497,27 @@ button:active{transform:scale(.94)}
               <input type="file" accept=".json,application/json" class="hidden" @change="importJson($event)">
             </label>
           </div>
-          <p class="text-[11px] opacity-70">Import จะเขียนทับข้อมูลสินค้าทั้งหมดในรหัสบ้านนี้</p>
+          <p class="text-[11px] opacity-70">เลือกไฟล์เพื่อดูตัวอย่างก่อน ยังไม่เขียนทับจนกว่าจะยืนยัน</p>
+          <template x-if="incoming">
+            <div class="rounded-xl border p-3 text-xs space-y-2" :class="ui.softBtn">
+              <p class="font-bold break-all" x-text="incoming.file"></p>
+              <p x-text="'ของในบ้าน '+incoming.before+' รายการ → ในไฟล์ '+incoming.qty+' รายการ'+(incoming.cats?' · แทนที่หมวดด้วย':'')"></p>
+              <p class="break-words" x-show="incoming.samples.length" x-text="incoming.samples.join(' • ')"></p>
+              <p>แนะนำให้ Export ข้อมูลปัจจุบันก่อน ถ้ากดยืนยันจะเปลี่ยนข้อมูลทั้งบ้าน</p>
+              <div class="flex gap-2">
+                <button type="button" @click="incoming=null" :disabled="importing" class="flex-1 border rounded-xl py-2" :class="ui.card">ยกเลิก</button>
+                <button type="button" @click="confirmImport()" :disabled="importing" class="flex-1 rounded-xl py-2 font-bold disabled:opacity-50" :class="ui.primary" x-text="importing?'กำลังนำเข้า…':'แทนที่ข้อมูล'"></button>
+              </div>
+            </div>
+          </template>
         </div>
 
         <div class="rounded-3xl border p-4 space-y-2.5" :class="ui.card">
           <p class="font-bold text-sm">🌐 ฐานข้อมูลสินค้ากลาง</p>
-          <p class="text-[11px] opacity-70">ชื่อ รูป และบาร์โค้ดของสินค้าที่คุณเพิ่ม จะแชร์ให้ทุกห้องใช้ร่วมกัน ห้องอื่นสแกนเจอแล้วชื่อกับรูปขึ้นให้เลย ไม่แชร์จำนวนสต็อก ราคา หมวด หรือข้อมูลอื่นของบ้านคุณ</p>
-          <button type="button" @click="catalogSyncAll(true)" class="w-full py-3 rounded-2xl border font-semibold text-xs" :class="ui.softBtn">🌐 แชร์สินค้าที่มีอยู่เข้าฐานข้อมูลกลางอีกครั้ง</button>
+          <p class="text-[11px] opacity-70">แอปยังค้นจากฐานกลางได้ ปิดการส่งข้อมูลจากเครื่องนี้ไว้เป็นค่าเริ่มต้น</p>
+          <label class="flex items-center gap-2 text-xs"><input type="checkbox" :checked="catalogOptIn" @change="setCatalogConsent($event)"> แชร์ชื่อสินค้า รูป บาร์โค้ด และป้ายแพ็กของรายการที่บันทึกหลังเปิด</label>
+          <p class="text-[11px] opacity-70">ไม่แชร์จำนวนสต็อก ราคา หมวด หรือโน้ต และการปิดจะไม่ลบข้อมูลที่เคยแชร์ไปแล้ว</p>
+          <button type="button" x-show="catalogOptIn" @click="catalogSyncAll(true)" class="w-full py-3 rounded-2xl border font-semibold text-xs" :class="ui.softBtn">🌐 แชร์สินค้าทั้งหมดที่มีอยู่</button>
         </div>
         <p class="text-[11px] opacity-70 text-center px-4">ชื่อและรูปที่เติมให้อัตโนมัติเมื่อสแกนมาจาก Open Food Facts, Open Beauty Facts และ Open Products Facts (ODbL) เป็นข้อมูลจากอาสาสมัคร อาจไม่ถูกต้องทั้งหมด</p>
       </div>
@@ -705,7 +736,7 @@ button:active{transform:scale(.94)}
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-          <label class="font-semibold">วันหมดอายุ (ชิ้นที่หมดก่อน)
+          <label class="font-semibold">วันหมดอายุของล็อตแรกที่มีวันระบุ
             <input x-model="f.exp" type="date" class="mt-1 w-full rounded-2xl border p-3 text-sm outline-none" :class="ui.input">
           </label>
           <label class="font-semibold">หมายเหตุ
@@ -716,7 +747,7 @@ button:active{transform:scale(.94)}
         <div class="flex gap-2 pt-1">
           <button type="button" x-show="f && f.id" @click="del()" class="px-4 py-3.5 rounded-2xl border border-rose-400 text-rose-500 font-bold">🗑</button>
           <button type="button" @click="closeForm()" class="flex-1 py-3.5 rounded-2xl border font-semibold" :class="ui.softBtn">ยกเลิก</button>
-          <button type="button" @click="commit()" class="flex-[2] py-3.5 rounded-2xl font-extrabold shadow-sm" :class="ui.primary">บันทึก</button>
+          <button type="button" @click="commit()" :disabled="savingItem" class="flex-[2] py-3.5 rounded-2xl font-extrabold shadow-sm disabled:opacity-50" :class="ui.primary" x-text="savingItem?'กำลังบันทึก…':'บันทึก'"></button>
         </div>
       </div>
     </div></template>
@@ -773,6 +804,22 @@ button:active{transform:scale(.94)}
       <button type="button" @click="closeScan()" class="w-full py-3 rounded-2xl bg-white text-slate-900 font-extrabold text-sm">ปิดกล้อง</button>
     </div>
   </div>
+
+  <template x-if="scanMatches">
+    <div class="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-3" @click.self="scanMatches=null">
+      <section role="dialog" aria-modal="true" aria-label="เลือกสินค้าที่ตรงกับบาร์โค้ด" class="w-full max-w-sm rounded-3xl border p-4 space-y-3 max-h-[75vh] overflow-y-auto" :class="ui.card">
+        <h2 class="font-bold">บาร์โค้ดนี้ตรงกับหลายรายการ</h2>
+        <p class="text-xs opacity-70">เลือกของที่สแกนก่อน ไม่มีการเปลี่ยนยอดในขั้นนี้</p>
+        <template x-for="match in scanMatches" :key="match.item.id">
+          <button type="button" @click="showScanMatch(match)" class="block w-full text-left rounded-xl border px-3 py-2" :class="ui.softBtn">
+            <span class="block font-bold" x-text="match.item.name"></span>
+            <span class="block text-xs opacity-70" x-text="catOf(match.item.cat).n+' · '+fmt(match.item.qty)+' ชิ้น'+(match.item.retired?' · เลิกใช้แล้ว':'')"></span>
+          </button>
+        </template>
+        <button type="button" @click="scanMatches=null" class="w-full py-2 rounded-xl border" :class="ui.softBtn">ยกเลิก</button>
+      </section>
+    </div>
+  </template>
 
   <!-- ผลสแกนเจอสินค้าเดิม -->
   <div x-show="hit" class="fixed inset-0 z-50 bg-black/60 flex items-end justify-center" @click.self="hit=null">
@@ -891,7 +938,7 @@ button:active{transform:scale(.94)}
 <script type="module">
 import Alpine from "https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/module.esm.min.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getDatabase,ref,onValue,update,set,push,increment,get} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {getDatabase,ref,onValue,update,set,push,get,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 const DEFAULT_CFG = {
   apiKey: "AIzaSyAHIOVYr_gM6SY10P9h5IL3caL1KTxU5e8",
@@ -984,6 +1031,54 @@ let db = null;
 const L = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const S = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
+const stockQty = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0;
+const lotDay = value => {
+  const s = typeof value === 'string' ? value : '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toJSON()?.slice(0,10) === s ? s : '';
+};
+function mergeLots(lots){
+  const byDay=new Map();
+  for(const l of lots){
+    const qty=stockQty(l?.qty), exp=lotDay(l?.exp);
+    if(qty>0) byDay.set(exp,(byDay.get(exp)||0)+qty);
+  }
+  return Array.from(byDay,([exp,qty])=>({exp,qty})).sort((a,b)=>a.exp===b.exp ? 0 : !a.exp ? 1 : !b.exp ? -1 : (a.exp<b.exp ? -1 : 1));
+}
+function takeStock(lots, qty){
+  const out=[];
+  for(const lot of lots){
+    const take=Math.min(qty,lot.qty);
+    qty-=take;
+    if(lot.qty>take) out.push({exp:lot.exp,qty:lot.qty-take});
+  }
+  return out;
+}
+function stockLots(item){
+  const qty=stockQty(item?.qty);
+  if(!qty) return [];
+  const ls=mergeLots(Object.values(item?.lots || {}));
+  if(!ls.length) return [{qty,exp:lotDay(item?.exp)}];
+  const old=ls.reduce((n,l)=>n+l.qty,0);
+  if(old>qty) return takeStock(ls, old-qty);
+  if(old<qty) return mergeLots([...ls,{qty:qty-old,exp:''}]);
+  return ls;
+}
+function stockFields(lots){
+  const ls=mergeLots(lots);
+  return {qty:ls.reduce((n,l)=>n+l.qty,0),exp:ls.find(l=>l.exp)?.exp || '',lots:ls.length ? ls : null};
+}
+function stockAdjusted(row, qty, exp, editExp){
+  let ls=stockLots(row);
+  const before=stockQty(row?.qty);
+  if(qty<before) ls=takeStock(ls,before-qty);
+  if(qty>before) ls=mergeLots([...ls,{qty:qty-before,exp:before===0 && !editExp ? lotDay(row?.exp) : ''}]);
+  if(editExp && ls.length){
+    const first=ls.findIndex(l=>l.exp);
+    ls[first<0?0:first]={...ls[first<0?0:first],exp};
+  }
+  return stockFields(ls);
+}
+
 Alpine.data('app', () => ({
   tab:'inv',
   theme: localStorage.getItem('stocky_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'pink'),
@@ -997,7 +1092,7 @@ Alpine.data('app', () => ({
   readerId:'reader-0',
   torchOn:false,
   hit:null, toast:'', scanner:null, sparkles:[],
-  pending:0, undoData:null, updateReady:false, _f0:'', _ov:false, loaded:false, showTips:false, detail:null, toastAct:null, showRetired:false, houseName:'', houseDraft:'', lookup:{busy:false, src:'', miss:false, detail:''},
+  pending:0, stockConfirmed:false, savingItem:false, buying:false, stockBusy:{}, incoming:null, importing:false, buyReview:null, scanMatches:null, catalogOptIn:false, undoData:null, updateReady:false, _f0:'', _ov:false, loaded:false, showTips:false, detail:null, toastAct:null, showRetired:false, houseName:'', houseDraft:'', lookup:{busy:false, src:'', miss:false, detail:''},
   setup:{code:'', cfg:'', err:''},
   themes:[
     {k:'pink', n:'ชมพูหวาน', dot:'bg-pink-400'},
@@ -1044,7 +1139,7 @@ Alpine.data('app', () => ({
     ['gesturestart','gesturechange','gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), {passive:false}));
     window.addEventListener('stocky-update', () => { this.updateReady = true; });
     // ปุ่ม Back ของมือถือ: ปิด modal ชั้นบนสุดแทนการออกจากแอป
-    const anyOpen = () => !!(this.f || this.catForm || this.scan || this.hit || this.detail || this.choice);
+    const anyOpen = () => !!(this.f || this.catForm || this.scan || this.hit || this.detail || this.choice || this.scanMatches);
     this.$watch(anyOpen, open => {
       clearTimeout(this._ovT);
       if(open){
@@ -1057,7 +1152,8 @@ Alpine.data('app', () => ({
     });
     window.addEventListener('popstate', () => {
       if(!this._ov) return;
-      if(this.choice) this.choice = null;
+      if(this.scanMatches) this.scanMatches = null;
+      else if(this.choice) this.choice = null;
       else if(this.hit) this.hit = null;
       else if(this.scan) this.closeScan();
       else if(this.catForm) this.catForm = null;
@@ -1068,6 +1164,7 @@ Alpine.data('app', () => ({
     this.setup.code = this.code;
     this.setup.cfg = this.cfg ? JSON.stringify(this.cfg, null, 1) : '';
     if(!this.code || !this.cfg) return;
+    this.catalogOptIn = L('catalog_optin_' + this.code) === true;
     this.items = L('cache_' + this.code) || {};
     this.loaded = L('cache_' + this.code) !== null;
     this.showTips = localStorage.getItem('stocky_tips') !== '1' && Object.keys(this.items).length <= 3;
@@ -1082,13 +1179,9 @@ Alpine.data('app', () => ({
       onValue(ref(db, this.base() + 'items'), s => {
         this.items = s.val() || {};
         this.loaded = true;
-        // แก้จำนวนติดลบ (เกิดเมื่อสองเครื่องกด − พร้อมกัน) กลับเป็น 0
-        for(const [id, v] of Object.entries(this.items)){
-          if(Number(v?.qty) < 0) update(ref(db, this.base() + 'items/' + id), {qty: 0}).catch(() => {});
-        }
+        this.stockConfirmed = true;
         S('cache_' + this.code, JSON.stringify(this.items));
-        if(!this._catSyncTried && L('catSync1') !== 1 && Object.keys(this.items).length){ this._catSyncTried = true; this.catalogSyncAll(false); }
-      }, e => { this.loaded = true; this.flash('อ่านข้อมูลไม่ได้: ' + e.code); });
+      }, e => { this.stockConfirmed = false; this.loaded = true; this.flash('อ่านข้อมูลไม่ได้: ' + e.code); });
       onValue(ref(db, this.base() + 'meta/name'), s => {
         const v = s.val();
         this.houseName = typeof v === 'string' ? v : '';
@@ -1115,25 +1208,33 @@ Alpine.data('app', () => ({
   },
   runToastAct(){ const a = this.toastAct; this.toast = ''; this.toastAct = null; if(a) a.fn(); },
   // เลิกใช้ / ไม่ซื้อซ้ำ: ซ่อนจากหน้าหลักและลิสต์ซื้อ แต่เก็บข้อมูลไว้
-  retire(i){
+  async retire(i){
     const cur = this.items[i.id];
     if(!cur) return;
     const data = {...cur};
-    this.save(i.id, {retired: true, onList: false, inCart: false, snoozed: false});
-    this.flash('เลิกใช้ "' + (cur.name || '') + '" แล้ว', 6000, {id: i.id, data});
+    if(!await this.save(i.id,{retired:true,onList:false,inCart:false,snoozed:false})) return;
+    this.flash('เลิกใช้ "' + (cur.name || '') + '" แล้ว', 6000, {id: i.id, data, kind:'retire'});
   },
-  unretire(i){
-    this.save(i.id, {retired: null});
-    this.flash('กลับมาใช้ "' + (i.name || '') + '" อีกครั้งแล้ว ↩️');
+  async unretire(i){
+    if(!await this.save(i.id,{retired:null})) return false;
+    this.flash('กลับมาใช้ "'+(i.name||'')+'" อีกครั้งแล้ว ↩️');
+    return true;
   },
-  undo(){
-    const u = this.undoData;
-    if(!u) return;
-    set(ref(db, this.base() + 'items/' + u.id), u.data);
-    this.undoData = null;
+  async undo(){
+    const u=this.undoData;
+    if(!u || !this.onlineForWrite()) return;
+    const result=await this.writeConfirmed(()=>runTransaction(ref(db,this.base()+'items/'+u.id),current=>{
+      if(u.kind==='retire') return current?.retired ? {...current,retired:u.data.retired??null,onList:u.data.onList??null,
+        inCart:u.data.inCart??null,snoozed:u.data.snoozed??null} : undefined;
+      return current===null ? u.data : undefined;
+    },{applyLocally:false}),'กู้คืนไม่สำเร็จ');
+    if(!result) return;
+    if(!result.committed) return this.flash('รายการเปลี่ยนแล้ว จึงไม่เขียนทับเพื่อกู้คืน');
+    this.undoData=null;
     this.flash('กู้คืนรายการแล้ว ↩️');
   },
   closeForm(){
+    if(this.savingItem) return;
     if(this.f && JSON.stringify(this.f) !== this._f0 && !confirm('ทิ้งการแก้ไขที่ยังไม่ได้บันทึก?')) return;
     this.f = null;
   },
@@ -1178,15 +1279,24 @@ Alpine.data('app', () => ({
 
   // ---------- หลายบาร์โค้ดต่อสินค้า (ล็อต / ขนาด / แพ็ก) ----------
   codeList(i){ return Object.entries(i?.codes || {}).map(([code, v]) => ({code, label: String(v?.l || ''), units: Math.max(1, Number(v?.u) || 1)})); },
-  findByCode(code){
-    code = String(code || '').trim();
-    if(!code) return null;
-    for(const i of this.allList){
-      if(String(i.barcode || '').trim() === code) return {item: i, label: '', units: 1, primary: true};
-      const c = i.codes && i.codes[code];
-      if(c) return {item: i, label: String(c.l || ''), units: Math.max(1, Number(c.u) || 1), primary: false};
-    }
-    return null;
+  barcodeMatches(code){
+    const k=String(code||'').trim();
+    if(!k) return [];
+    return this.allList.flatMap(item=>{
+      if(String(item.barcode||'').trim()===k) return [{item,code:k,label:'',units:1}];
+      const extra=this.codeList(item).find(c=>c.code===k);
+      return extra ? [{item,...extra}] : [];
+    });
+  },
+  findByCode(code){ return this.barcodeMatches(code)[0] || null; },
+  async showScanMatch(match){
+    const found=match && this.allList.find(i=>i.id===match.item.id);
+    if(!found) return this.flash('ไม่พบรายการนี้แล้ว');
+    if(found.retired && (!confirm('“'+found.name+'” เลิกใช้ไปแล้ว ให้กลับมาใช้ไหม?') ||
+        !await this.unretire(found))) return;
+    this.scanMatches=null;
+    this.hitInfo={id:found.id,label:match.label,units:match.units,code:match.code};
+    this.hit=found.id;
   },
   packInfo(i){ return this.codeList(i).filter(c => c.units > 1).sort((a, b) => a.units - b.units)[0] || null; },
   packStep(i){ return this.packInfo(i)?.units || 1; },
@@ -1195,14 +1305,16 @@ Alpine.data('app', () => ({
     return dir > 0 ? Math.floor(b / st) * st + st : Math.max(st, Math.ceil(b / st) * st - st);
   },
   packText(i){ const p = this.packInfo(i); return p ? '≈ ' + Math.ceil(this.buyOf(i) / p.units) + ' แพ็ก (' + p.units + ' ชิ้น/แพ็ก)' : ''; },
-  incBy(i, n, quiet){
-    n = Math.max(1, Math.floor(Number(n) || 1));
-    const raw = Number(this.items[i.id]?.qty) || 0;
-    const q = Math.max(0, raw) + n, min = Number(i.min) || 0;
-    const patch = {qty: raw < 0 ? n : increment(n)};
-    if(q > min && !this.expMeta(i)?.urgent) patch.onList = false;
-    this.save(i.id, patch);
-    if(!quiet) this.flash('เพิ่ม +' + n + ' ชิ้นแล้ว ✅');
+  async incBy(i, n, quiet){
+    n = Math.max(1, Math.floor(stockQty(n) || 1));
+    const next = await this.changeQty(i.id, row => {
+      const fields=stockFields([...stockLots(row),{qty:n,exp:''}]);
+      const next={...row,...fields};
+      if(next.qty > stockQty(row.min) && !this.expMeta(next)?.urgent) next.onList=false;
+      return next;
+    });
+    if(next && !quiet) this.flash('เพิ่ม +' + n + ' ชิ้นแล้ว ✅');
+    return next;
   },
   addFormCode(code){
     if(!this.f) return;
@@ -1249,12 +1361,16 @@ Alpine.data('app', () => ({
     if(c.name) this.lookup = {busy: false, src: c.src, miss: false, detail: ''};
     else this.lookupInto(c.code);
   },
-  choiceLink(){
+  async choiceLink(){
     const c = this.choice;
     if(!c || !c.pick || !this.items[c.pick]) return;
     const label = String(c.label || '').trim().slice(0, 20);
     const units = Math.max(1, Math.floor(Number(c.units) || 1));
-    this.save(c.pick, {['codes/' + c.code]: {l: label, u: units}});
+    const code=this.catKey(c.code);
+    if(!code) return this.flash('รูปแบบบาร์โค้ดไม่ถูกต้อง');
+    if(this.barcodeMatches(code).some(x=>x.item.id!==c.pick)) return this.flash('บาร์โค้ดนี้อยู่กับรายการอื่นแล้ว');
+    if(!await this.save(c.pick, {['codes/' + code]: {l:label,u:units}})) return;
+    if(this.choice!==c) return;
     const pi = this.items[c.pick];
     if(pi) this.catalogPublish(c.code, pi.name, pi.img, units, label);
     this.choice = null;
@@ -1346,6 +1462,7 @@ Alpine.data('app', () => ({
     return [
       ['เตือนเมื่อเหลือ', m > 0 ? '≤ ' + m : 'ไม่ได้ตั้ง'],
       ['ราคา', Number(i.price) > 0 ? '฿' + this.fmt(i.price) : '—'],
+      ['ล็อตคงเหลือ', stockLots(i).length ? stockLots(i).map(l=>this.fmt(l.qty)+' ชิ้น · '+(l.exp ? this.thDate(l.exp) : 'ไม่ระบุวัน')).join(' / ') : '—'],
       ['วันหมดอายุ', i.exp ? this.thDate(i.exp) + (e ? ' (' + e.label.replace(/^EXP /, '') + ')' : '') : '—'],
       ['แกะล่าสุด', i.lastOpened ? this.ago(i.lastOpened) : 'ยังไม่เคยแกะ'],
       ['บาร์โค้ด', i.barcode || '—'],
@@ -1376,10 +1493,10 @@ Alpine.data('app', () => ({
     const perDay = (ts.length - 1) / span;
     return {perWeek: perDay * 7, min: Math.max(1, Math.min(99, Math.ceil(perDay * 7)))};
   },
-  applyMin(i){
+  async applyMin(i){
     const u = this.usage(i);
     if(!u) return;
-    this.save(i.id, {min: u.min});
+    if(!await this.save(i.id,{min:u.min})) return;
     this.flash('ตั้งเตือนเมื่อเหลือ ≤ ' + u.min + ' แล้ว 💡');
   },
   dismissTips(){ S('stocky_tips', '1'); this.showTips = false; },
@@ -1477,25 +1594,42 @@ Alpine.data('app', () => ({
     this.flash('ลบหมวดหมู่แล้ว');
   },
 
-  save(id, patch){
-    this.pending++;
-    update(ref(db, this.base() + 'items/' + id), patch)
-      .catch(e => this.flash('บันทึกไม่ได้: ' + e.code))
-      .finally(() => { this.pending = Math.max(0, this.pending - 1); });
+  onlineForWrite(){
+    if(this.online && this.stockConfirmed) return true;
+    this.flash(this.online ? 'รอคลังซิงก์ก่อนแล้วลองใหม่' : 'ยังไม่ได้บันทึก กรุณาเชื่อมต่อเน็ตแล้วลองอีกครั้ง');
+    return false;
   },
-  // ใช้ increment() ของ Firebase: 2 คนกดพร้อมกันก็ไม่ทับกัน
-  dec(i){
-    const cur = Number(i.qty) || 0;
-    if(cur <= 0) return;
-    const q = cur - 1;
-    const now = Date.now();
-    const patch = {qty: increment(-1), lastOpened: now, snoozed: false};
-    patch['log/' + now] = 1;
-    const old = Object.keys(i.log || {}).sort();
-    old.slice(0, Math.max(0, old.length - 19)).forEach(k => { patch['log/' + k] = null; });
-    if(q === 0 || (Number(i.min) > 0 && q <= Number(i.min))) patch.onList = true;
-    this.save(i.id, patch);
-    if(q === 0) this.flash('หมดแล้ว เข้าลิสต์ซื้อ 🛒', 5000, null, {label: 'ไม่ซื้อแล้ว', fn: () => this.retire(i)});
+  async writeConfirmed(work, message='บันทึกไม่ได้ ลองอีกครั้ง'){
+    this.pending++;
+    try { return await work(); }
+    catch(e){ this.flash(message, 4500); return null; }
+    finally { this.pending=Math.max(0,this.pending-1); }
+  },
+  async save(id, patch){
+    if(!this.onlineForWrite()) return false;
+    return !!(await this.writeConfirmed(async()=>{await update(ref(db,this.base()+'items/'+id),patch);return true;}));
+  },
+  async changeQty(id, change){
+    if(this.stockBusy[id] || !this.onlineForWrite()) return null;
+    this.stockBusy[id]=true;
+    try {
+      const res=await this.writeConfirmed(()=>runTransaction(ref(db,this.base()+'items/'+id), row=>row ? change(row) : undefined,{applyLocally:false}));
+      if(!res) return null;
+      if(!res.committed){ this.flash('จำนวนหรือสถานะเปลี่ยนแล้ว กรุณาดูข้อมูลล่าสุด');return null; }
+      return res.snapshot.val();
+    } finally { delete this.stockBusy[id]; }
+  },
+  async dec(i){
+    const now=Date.now();
+    const result=await this.changeQty(i.id, row=>{
+      if(stockQty(row.qty)<=0) return;
+      const fields=stockFields(takeStock(stockLots(row),1));
+      const log={...row.log,[now]:1};
+      Object.keys(log).sort().slice(0,-20).forEach(k=>delete log[k]);
+      return {...row,...fields,log,lastOpened:now,snoozed:false,
+        onList: fields.qty<=stockQty(row.min) || row.onList===true};
+    });
+    if(result?.qty===0) this.flash('หมดแล้ว เข้าลิสต์ซื้อ 🛒',5000,null,{label:'ไม่ซื้อแล้ว',fn:()=>this.retire(i)});
   },
   inc(i){ this.incBy(i, 1, true); },
   norm(v){ return String(v || '').toLowerCase().replace(/\s+/g, ''); },
@@ -1518,9 +1652,10 @@ Alpine.data('app', () => ({
     this.f = {name:'', cat:defaultCat, barcode:'', img:'', imgUrl:'', qty:1, min:0, price:0, exp:'', note:'', codes:[], ...pre};
     this._f0 = JSON.stringify(this.f);
   },
-  edit(i){ this.lookup = {busy:false, src:'', miss:false, detail:''}; this.f = {...i, codes: this.codeList(i), cat: this.resolveCatKey(i.cat), exp: i.exp || '', note: i.note || '', imgUrl: /^https?:/.test(i.img || '') ? i.img : ''}; this._f0 = JSON.stringify(this.f); },
-  commit(){
+  edit(i){ i={...i,...stockFields(stockLots(i))}; this.lookup = {busy:false, src:'', miss:false, detail:''}; this.f = {...i, codes: this.codeList(i), cat: this.resolveCatKey(i.cat), exp: i.exp || '', note: i.note || '', imgUrl: /^https?:/.test(i.img || '') ? i.img : ''}; this._f0 = JSON.stringify(this.f); },
+  async commit(){
     const f = this.f;
+    if(this.savingItem || !this.onlineForWrite()) return;
     if(!f || !f.name || !f.name.trim()) return this.flash('ใส่ชื่อสินค้าก่อนน้า');
     const bc = String(f.barcode || '').trim();
     const codesObj = {};
@@ -1533,11 +1668,16 @@ Alpine.data('app', () => ({
       const dupName = this.allList.find(i => this.norm(i.name) === this.norm(f.name));
       if(dupName && !confirm('มี "' + dupName.name + '"' + (dupName.retired ? ' (เลิกใช้แล้ว)' : '') + ' อยู่ในรายการแล้ว ต้องการเพิ่มซ้ำจริงไหม?')) return;
     }
-    const clash = [bc, ...Object.keys(codesObj)].filter(Boolean).map(c => ({c, h: this.findByCode(c)})).find(x => x.h && x.h.item.id !== f.id);
-    if(clash && !confirm('เลข ' + clash.c + ' ถูกใช้กับ "' + clash.h.item.name + '" อยู่แล้ว ต้องการผูกซ้ำจริงไหม?')) return;
-    const qty = Number(f.qty) || 0;
-    const min = Number(f.min) || 0;
-    const exp = String(f.exp || '').trim();
+    const prevCodes=new Set(f.id ? [this.items[f.id]?.barcode, ...Object.keys(this.items[f.id]?.codes || {})] : []);
+    if(bc && !this.catKey(bc)) return this.flash('ตรวจรูปแบบบาร์โค้ดอีกครั้ง');
+    const clash=[bc,...Object.keys(codesObj)].filter(c=>c&&!prevCodes.has(c))
+      .flatMap(c=>this.barcodeMatches(c)).find(x=>x.item.id!==f.id);
+    if(clash) return this.flash('บาร์โค้ดนี้อยู่กับ “'+clash.item.name+'” แล้ว กรุณาใช้รายการเดิมหรือเปลี่ยนรหัส');
+    const qty = stockQty(f.qty), min = stockQty(f.min), exp = lotDay(f.exp);
+    if(f.exp && !exp) return this.flash('วันหมดอายุไม่ถูกต้อง');
+    const opened=JSON.parse(this._f0 || '{}');
+    const qtyChanged=f.id && qty!==stockQty(opened.qty);
+    const expChanged=f.id && exp!==lotDay(opened.exp);
     const note = String(f.note || '').trim();
     const prevItem = f.id ? this.items[f.id] : null;
     const ackKept = !!prevItem && !!exp && prevItem.expAck === exp;
@@ -1550,7 +1690,7 @@ Alpine.data('app', () => ({
       img: f.img || '',
       qty,
       min,
-      price: Number(f.price) || 0,
+      price: stockQty(f.price),
       exp,
       note,
       onList: qty <= 0 || (min > 0 && qty <= min) || expUrgent ? true : !!f.onList,
@@ -1559,17 +1699,47 @@ Alpine.data('app', () => ({
       codes: Object.keys(codesObj).length ? codesObj : null
     };
     if(prevItem && prevItem.expAck && !ackKept) data.expAck = null;
-    if(f.id) this.save(f.id, data);
-    else set(push(ref(db, this.base() + 'items')), {...data, createdAt: Date.now()});
-    this.catalogPublishItem({...data, codes: codesObj});
-    this.f = null;
-    this.flash('บันทึกเรียบร้อย ✨');
+    this.savingItem=true;
+    try {
+      let saved=null;
+      if(f.id){
+        const {qty:unusedQty,exp:unusedExp,onList:unusedOnList,expAck:unusedAck,...patch}=data;
+        const reply=await this.writeConfirmed(()=>runTransaction(ref(db,this.base()+'items/'+f.id),row=>{
+          if(!row) return;
+          const fresh=stockFields(stockLots(row));
+          // Ignore unchanged form quantities; reject absolute edits made from stale stock.
+          if((qtyChanged || expChanged) && (fresh.qty!==stockQty(opened.qty) || fresh.exp!==lotDay(opened.exp) ||
+              JSON.stringify(fresh.lots)!==JSON.stringify(stockFields(stockLots(opened)).lots))) return;
+          const fields=qtyChanged || expChanged ? stockAdjusted(row,qty,exp,expChanged) : fresh;
+          const next={...row,...patch,...fields};
+          if(next.exp!==fresh.exp) next.expAck=null;
+          if(next.qty<=min || (this.expMeta(next)?.urgent && next.expAck!==next.exp)) next.onList=true;
+          return next;
+        },{applyLocally:false}));
+        if(!reply) return;
+        if(!reply.committed){this.flash('ข้อมูลเปลี่ยนระหว่างแก้ไข ยังไม่บันทึก กรุณาเปิดรายการใหม่');return;}
+        saved=reply.snapshot.val();
+      }else{
+        const fields=stockFields([{qty,exp}]);
+        saved={...data,...fields,createdAt:Date.now()};
+        if(!await this.writeConfirmed(async()=>{
+          await set(push(ref(db,this.base()+'items')),saved);return true;
+        })) return;
+      }
+      if(this.f===f) this.f=null;
+      this.flash('บันทึกเรียบร้อย ✨');
+      void this.catalogPublishItem(saved);
+    } finally { this.savingItem=false; }
   },
-  del(){
-    const id = this.f.id, data = {...this.items[id]};
-    set(ref(db, this.base() + 'items/' + id), null);
-    this.f = null;
-    this.flash('ลบรายการแล้ว', 6000, {id, data});
+  async del(){
+    if(this.savingItem || !this.f?.id || !this.onlineForWrite()) return;
+    const f=this.f, id=f.id, data={...this.items[id]};
+    this.savingItem=true;
+    try {
+      if(!await this.writeConfirmed(async()=>{await set(ref(db,this.base()+'items/'+id),null);return true;},'ลบรายการไม่สำเร็จ')) return;
+      if(this.f===f) this.f=null;
+      this.flash('ลบรายการแล้ว',6000,{id,data});
+    } finally {this.savingItem=false;}
   },
   toggleAllCart(val){
     const up = {};
@@ -1577,27 +1747,32 @@ Alpine.data('app', () => ({
     if(Object.keys(up).length) update(ref(db, this.base() + 'items'), up);
   },
   restock(){
-    const up = {};
-    let cleared = 0, kept = 0;
-    this.shopList.filter(i => i.inCart).forEach(i => {
-      const p = i.id + '/';
-      const prev = Math.max(0, Number(i.qty) || 0);
-      up[p + 'qty'] = prev + this.buyOf(i);
-      up[p + 'onList'] = false;
-      up[p + 'snoozed'] = false;
-      up[p + 'inCart'] = false;
-      up[p + 'buy'] = null;
-      const em = this.expMeta(i);
-      if(i.exp){
-        if(prev <= 0 || (em && em.days < 0)){ up[p + 'exp'] = ''; up[p + 'expAck'] = null; cleared++; }   // ของเก่าหมด/เลยกำหนด: ให้ใส่วันของล็อตใหม่
-        else if(em && em.urgent){ up[p + 'expAck'] = i.exp; kept++; }                                  // ของเก่ายังเหลือ: เก็บวันเดิมไว้เตือน แต่ไม่ดึงกลับเข้าลิสต์ซื้อ
-      }
-    });
-    update(ref(db, this.base() + 'items'), up).then(() => {
-      this.burst();
-      const extra = [cleared ? 'ล้างวันหมดอายุเก่า ' + cleared + ' รายการ (ใส่วันใหม่ได้ที่การ์ด)' : '', kept ? 'เก็บวันหมดอายุของที่เหลือเดิมไว้ ' + kept + ' รายการ' : ''].filter(Boolean).join(' · ');
-      this.flash(extra ? 'เติมของแล้ว 🎉 ' + extra : 'เติมของเข้าคลังเรียบร้อย! 🎉', extra ? 5000 : 2200);
-    });
+    if(this.buying || !this.onlineForWrite()) return;
+    const rows=this.shopList.filter(i=>i.inCart).map(i=>({id:i.id,name:i.name,buy:this.buyOf(i),exp:''}));
+    if(rows.length) this.buyReview=rows;
+  },
+  async confirmRestock(){
+    if(this.buying || !this.buyReview?.length || !this.onlineForWrite()) return;
+    const rows=this.buyReview.map(i=>({...i}));
+    if(rows.some(i=>i.exp && !lotDay(i.exp))) return this.flash('ตรวจวันหมดอายุของล็อตใหม่อีกครั้ง');
+    this.buying=true;
+    try{
+      const res=await this.writeConfirmed(()=>runTransaction(ref(db,this.base()+'items'), latest=>{
+        if(!latest || rows.some(i=>!latest[i.id]?.inCart || latest[i.id]?.retired ||
+          !this.onList(latest[i.id]) || this.buyOf(latest[i.id])!==i.buy)) return;
+        const next={...latest};
+        for(const i of rows){
+          const old=latest[i.id];
+          const fields=stockFields([...stockLots(old),{qty:i.buy,exp:lotDay(i.exp)}]);
+          const ack=this.expMeta(fields)?.urgent ? fields.exp : null;
+          next[i.id]={...old,...fields,onList:false,snoozed:false,inCart:false,buy:null,expAck:ack};
+        }
+        return next;
+      },{applyLocally:false}),'เติมสต็อกไม่สำเร็จ ยังเก็บรายการที่เลือกไว้');
+      if(!res) return;
+      if(!res.committed){this.buyReview=null;this.flash('รายการซื้อเปลี่ยนแล้ว ตรวจจำนวนล่าสุดก่อนเติม');return;}
+      this.buyReview=null;this.burst();this.flash('เติมของแล้ว วันหมดอายุล็อตเดิมยังอยู่ 🎉');
+    }finally{this.buying=false;}
   },
 
   urlImg(){ if(this.f) this.f.img = (this.f.imgUrl || '').trim(); },
@@ -1752,13 +1927,23 @@ Alpine.data('app', () => ({
     }catch{ return null; }   // ออฟไลน์/หมดเวลา: ข้ามไปใช้แหล่งข้อมูลอื่น
   },
   // เพิ่มเข้าฐานข้อมูลกลางแบบไม่ทับของเดิม: ยังไม่มีเลขนี้ → เพิ่มใหม่ / มีแล้วแต่ยังไม่มีรูปและเรามีรูป → เติมรูปให้
+  setCatalogConsent(event){
+    const enabled=!!event.target.checked;
+    if(enabled && !confirm('เปิดการแชร์ชื่อ รูป บาร์โค้ด และป้ายแพ็กของรายการที่บันทึกใหม่ ให้ผู้ใช้ฐานกลางได้หรือไม่?')){
+      event.target.checked=false;return;
+    }
+    this.catalogOptIn=enabled;
+    S('catalog_optin_'+this.code,JSON.stringify(enabled));
+  },
   async catalogPublish(code, name, img, units, label){
+    if(!this.catalogOptIn) return false;
     const k = this.catKey(code);
     name = String(name || '').trim().slice(0, 80);
     if(!k || !name || !db) return;
     img = (typeof img === 'string' && img.length <= 30000 && /^(data:image\/|https?:\/\/)/.test(img)) ? img : '';
     try{
       const old = (await get(ref(db, 'catalog/' + k))).val();
+      if(!this.catalogOptIn) return false;
       if(!old){
         const v = {n: name, t: Date.now()};
         if(img) v.i = img;
@@ -1769,19 +1954,23 @@ Alpine.data('app', () => ({
         await update(ref(db, 'catalog/' + k), {i: img});
       }else return;
       if(this._catCache) delete this._catCache[k];
-    }catch{}
+      return true;
+    }catch{return false;}
   },
   async catalogPublishItem(it){
-    if(!it || !it.name) return;
-    const bc = String(it.barcode || '').trim();
-    if(bc) await this.catalogPublish(bc, it.name, it.img, 1, '');
-    for(const c of this.codeList(it)) await this.catalogPublish(c.code, it.name, it.img, c.units, c.label);
+    if(!this.catalogOptIn || !it?.name) return 0;
+    const bc=String(it.barcode||'').trim();
+    let n=bc && await this.catalogPublish(bc,it.name,it.img,1,'') ? 1 : 0;
+    for(const c of this.codeList(it)) if(await this.catalogPublish(c.code,it.name,it.img,c.units,c.label)) n++;
+    return n;
   },
   async catalogSyncAll(manual){
-    const list = Object.values(this.items || {}).filter(i => i && i.name && !i.retired);
-    for(const it of list) await this.catalogPublishItem(it);
-    S('catSync1', '1');
-    if(manual) this.flash('แชร์สินค้าเข้าฐานข้อมูลกลางแล้ว 🌐');
+    if(!manual || !this.catalogOptIn || !this.onlineForWrite()) return;
+    if(!confirm('แชร์ชื่อ รูป บาร์โค้ด และป้ายแพ็กของสินค้าที่มีอยู่ทั้งหมดเข้าฐานกลาง?')) return;
+    const list=Object.values(this.items||{}).filter(i=>i?.name && !i.retired);
+    let n=0;
+    for(const it of list) n+=await this.catalogPublishItem(it);
+    this.flash(n ? 'เพิ่มหรืออัปเดตในฐานกลาง '+n+' บาร์โค้ด' : 'ไม่มีบาร์โค้ดใหม่ที่แชร์สำเร็จ');
   },
 
   // ค้นชื่อสินค้าจาก Open Food Facts (API v3) แล้วลอง Beauty / Products / Pet Food Facts พร้อมกัน
@@ -1863,39 +2052,56 @@ Alpine.data('app', () => ({
       this.lookupInto(code);
       return;
     }
-    const hitInfo = this.findByCode(code);
-    const found = hitInfo && hitInfo.item;
-    if(found && found.retired){
-      this.$nextTick(() => {
-        if(confirm('"' + found.name + '" เลิกใช้ไปแล้ว ให้กลับมาใช้อีกครั้งไหม?')){ this.unretire(found); this.hitInfo = {id: found.id, label: hitInfo.label, units: hitInfo.units, code}; this.hit = found.id; }
-        this._handlingScan = false;
-      });
-    }else if(found){
-      this.$nextTick(() => { this.hitInfo = {id: found.id, label: hitInfo.label, units: hitInfo.units, code}; this.hit = found.id; this._handlingScan = false; });
-    }else{
-      this._handlingScan = false;
-      this.askScan(code);
-    }
+    const matches=this.barcodeMatches(code);
+    this._handlingScan=false;
+    if(matches.length>1) this.scanMatches=matches;
+    else if(matches.length===1) await this.showScanMatch(matches[0]);
+    else await this.askScan(code);
   },
 
   exportJson(){
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify({version: 2, exportedAt: new Date().toISOString(), cats: this.allCats, items: this.items}, null, 1)], {type: 'application/json'}));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({version: 3, exportedAt: new Date().toISOString(), cats: this.allCats, items: this.items}, null, 1)], {type: 'application/json'}));
     a.download = 'stocky-' + new Date().toISOString().slice(0, 10) + '.json';
     a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   },
-  importJson(ev){
-    const file = ev.target.files[0];
-    if(!file) return;
-    file.text().then(t => {
-      const d = JSON.parse(t);
-      if(!d.items || typeof d.items !== 'object' || !Object.values(d.items).every(v => v && typeof v === 'object' && typeof v.name === 'string')) throw Error();
-      if(!confirm('เขียนทับสินค้าทั้งหมดด้วยไฟล์นี้?')) return;
-      const tasks = [set(ref(db, this.base() + 'items'), d.items)];
-      if(Array.isArray(d.cats) && d.cats.length) tasks.push(set(ref(db, this.base() + 'cats'), d.cats));
-      return Promise.all(tasks).then(() => this.flash('นำเข้าสำเร็จ ✨'));
-    }).catch(() => this.flash('ไฟล์ไม่ถูกต้อง'));
-    ev.target.value = '';
+  async importJson(ev){
+    const file=ev.target.files[0]; ev.target.value='';
+    if(!file || this.importing) return;
+    this.incoming=null;
+    if(file.size>10*1024*1024) return this.flash('ไฟล์สำรองใหญ่เกิน 10 MB');
+    try{
+      const raw=JSON.parse(await file.text());
+      const blank=raw?.items;
+      const asMap=v=>v!=null && typeof v==='object' && !Array.isArray(v);
+      const keyOk=k=>k.length>0 && k.length<=120 && !/[.#$\[\]\/]/.test(k);
+      const isQuantity=v=>v==null || ((typeof v==='number'||typeof v==='string') && /^[0-9]+(?:\.[0-9]+)?$/.test(String(v)) && Number.isFinite(Number(v)));
+      if((raw.version!=null && ![2,3].includes(raw.version)) || !asMap(blank)) throw Error();
+      const entries=Object.entries(blank);
+      if(entries.some(([k,v])=>!keyOk(k)||!asMap(v)||typeof v.name!=='string'||!v.name.trim()||
+        ![v.qty,v.min,v.price,v.buyEach,v.buy].every(isQuantity) ||
+        (v.exp && !lotDay(v.exp)) ||
+        (v.lots && (!Array.isArray(v.lots) && !asMap(v.lots) || Object.values(v.lots).some(l=>!asMap(l)||!isQuantity(l.qty)||(l.exp&&!lotDay(l.exp))))))) throw Error();
+      const cats=raw.cats;
+      if(cats!=null && (!Array.isArray(cats)||!cats.length||cats.some(c=>!c || typeof c.k!=='string'||!keyOk(c.k)||typeof c.n!=='string'||!c.n.trim()||typeof c.e!=='string') ||
+        new Set(cats.map(c=>c.k)).size!==cats.length)) throw Error();
+      this.incoming={file:file.name,items:blank,qty:entries.length,cats:cats||null,
+        samples:entries.slice(0,5).map(([,v])=>v.name),before:Object.keys(this.items).length};
+    }catch{this.flash('ไฟล์สำรองไม่ถูกต้อง ยังไม่ได้เปลี่ยนข้อมูล');}
+  },
+  async confirmImport(){
+    if(!this.incoming || this.importing || !this.onlineForWrite()) return;
+    const draft=this.incoming;
+    if(!confirm('แทนที่สินค้าทั้งบ้านจริงหรือไม่? ข้อมูลในไฟล์จะถูกแสดงบนทุกเครื่องที่ใช้บ้านนี้')) return;
+    this.importing=true;
+    try{
+      if(!await this.writeConfirmed(async()=>{
+        const patch={items:draft.items};if(draft.cats) patch.cats=draft.cats;
+        await update(ref(db,'households/'+this.code),patch);return true;
+      },'นำเข้าไม่สำเร็จ ยังเก็บตัวอย่างให้ตรวจอีกครั้ง')) return;
+      this.incoming=null;this.flash('นำเข้าสำเร็จ ✨');
+    }finally{this.importing=false;}
   }
 }));
 Alpine.start();
