@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Stocky</title>
-<meta name="stocky-build" content="v32">
+<meta name="stocky-build" content="v33">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#fdf2f8">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -470,9 +470,9 @@ button:active{transform:scale(.94)}
         </div>
         <button type="button" @click="openCatModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold" :class="ui.primary">＋ เพิ่มหมวด</button>
       </div>
-      <div data-cat-list class="stocky-cat-list space-y-1.5">
+      <div data-cat-list class="stocky-cat-list space-y-1">
         <template x-for="c in allCats" :key="c.k">
-          <div :data-cat-key="c.k" class="stocky-cat-row flex items-center gap-2 p-2.5 rounded-2xl border select-none" :class="ui.softBtn">
+          <div :data-cat-key="c.k" class="stocky-cat-row flex items-center gap-2 px-2 py-px rounded-xl border select-none" :class="ui.softBtn">
             <button type="button" @pointerdown="dragStart($event, c.k)" @keydown.up.prevent="moveCat(c,-1)" @keydown.down.prevent="moveCat(c,1)" :aria-label="'ลากหมวด ' + c.n + ' เพื่อเรียงลำดับ หรือกดลูกศรขึ้นลง'" class="stocky-cat-grip shrink-0 rounded-xl border text-lg leading-none cursor-grab" :class="ui.card">≡</button>
             <span class="text-xl w-8 h-8 shrink-0 rounded-xl flex items-center justify-center border" :class="ui.card" x-text="c.e"></span>
             <span class="flex-1 min-w-0 font-semibold text-sm truncate" x-text="c.n"></span>
